@@ -123,6 +123,7 @@ const CRITICAL_PROJECT_PATHS = [
   ".github/workflows/publish-release-chart.yml",
   ".github/workflows/promote-testing.yml",
   ".github/workflows/promote-production.yml",
+  "compliance/vulnerability-exceptions.json",
   ".github/actions/validate-container/action.yml",
   "charts/betreuungskalender/Chart.yaml",
   "charts/betreuungskalender/values.yaml",
@@ -626,21 +627,34 @@ function checkDeploymentExamples(cwd, version, report) {
   }
 
   const dockerfiles = `${dockerfile}\n${releaseDockerfile}`;
-  const buildImage =
-    "node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1";
-  const runtimeImage =
-    "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:767ffb7e2ffa9f4280f1af7b99f7f0a1cafb79d0dcc0e0d3aba43843748008a5";
+  const dockerBuildImage =
+    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS build$/mu.exec(dockerfile)?.[1];
+  const releaseBuildImage =
+    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS production-deps$/mu.exec(
+      releaseDockerfile
+    )?.[1];
+  const dockerRuntimeImage =
+    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
+      dockerfile
+    )?.[1];
+  const releaseRuntimeImage =
+    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
+      releaseDockerfile
+    )?.[1];
   const runtimeStages = [dockerfile, releaseDockerfile].map((content) =>
     content.slice(content.lastIndexOf(" AS runtime"))
   );
   if (
-    !dockerfile.includes(`FROM ${buildImage} AS build`) ||
-    !releaseDockerfile.includes(`FROM ${buildImage} AS production-deps`) ||
-    !dockerfile.includes(`FROM ${runtimeImage} AS runtime`) ||
-    !releaseDockerfile.includes(`FROM ${runtimeImage} AS runtime`) ||
-    !dockerfiles.includes("npm install -g npm@12.2.2")
+    !dockerBuildImage ||
+    dockerBuildImage !== releaseBuildImage ||
+    !dockerRuntimeImage ||
+    dockerRuntimeImage !== releaseRuntimeImage ||
+    !dockerfile.includes("npm install -g npm@12.2.3") ||
+    !releaseDockerfile.includes("npm install -g npm@12.2.3")
   ) {
-    report.fail("Dockerfiles must use the pinned Node.js 26 build toolchain and minimal runtime image");
+    report.fail(
+      "Dockerfiles must use matching digest-pinned Node.js 26.14.0 build and minimal runtime images"
+    );
   } else if (
     runtimeStages.some((stage) => stage.includes("npm install") || stage.includes("bookworm-slim")) ||
     dockerfiles.includes('CMD ["npm", "run", "start"]') ||

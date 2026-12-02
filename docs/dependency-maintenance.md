@@ -70,6 +70,11 @@ dependency and versions, expiry date, compensating control, owner, and a
 follow-up issue. Do not add blanket audit suppressions. Recheck the exception
 after dependency, runtime, or deployment changes and before its expiry.
 
+The current OpenSSL exception is documented in
+[`SECURITY.md`](../SECURITY.md#temporary-runtime-exception). Its two entries
+are package- and architecture-specific, expire at 00:00 UTC on 2026-12-16,
+and remain separate from the upstream replacement tracked by issue #911.
+
 ## Required vulnerability gates
 
 - npm audit and dependency review reject unresolved high-severity package

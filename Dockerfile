@@ -1,9 +1,9 @@
-FROM node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS build
+FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS build
 
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 WORKDIR /app
-RUN npm install -g npm@12.2.2 && npm cache clean --force
+RUN npm install -g npm@12.2.3 && npm cache clean --force
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -22,7 +22,7 @@ RUN rm -rf node_modules && npm ci --omit=dev && npm cache clean --force
 RUN mkdir -p /runtime-layout/data /runtime-layout/backups && \
     chown -R 1000:1000 /runtime-layout
 
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:767ffb7e2ffa9f4280f1af7b99f7f0a1cafb79d0dcc0e0d3aba43843748008a5 AS runtime
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:077050cf9333a4f9e51239fa2d51edb4cb1d31047eb23bfc428a2b33218ddb98 AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

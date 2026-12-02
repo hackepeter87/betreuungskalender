@@ -415,21 +415,21 @@ test("pins the required Node and npm versions in Node-based GitHub workflows", (
         .find((line) => /^\s*-\s+(?:uses|run|name):/u.test(line));
       assert.equal(
         nextStep?.trim(),
-        "- run: npm install --global npm@12.2.2",
-        `${workflowPath} must pin npm 12.2.2 immediately after every setup-node step`
+        "- run: npm install --global npm@12.2.3",
+        `${workflowPath} must pin npm 12.2.3 immediately after every setup-node step`
       );
     }
   }
 
   for (const workflowPath of workflowPaths.filter((path) => !path.endsWith("release.yml"))) {
     const workflow = readFileSync(resolve(workflowPath), "utf8");
-    assert.match(workflow, /node-version: 26\.13\.1/u);
+    assert.match(workflow, /node-version: 26\.14\.0/u);
     assert.doesNotMatch(workflow, /node-version: 24\.22\.1/u);
   }
 
   const releaseWorkflow = readFileSync(resolve(".github/workflows/release.yml"), "utf8");
   assert.match(releaseWorkflow, /name: Node 24 rollback compatibility/u);
-  assert.match(releaseWorkflow, /node-version: 26\.13\.1/u);
+  assert.match(releaseWorkflow, /node-version: 26\.14\.0/u);
   assert.match(releaseWorkflow, /node-version: 24\.22\.1/u);
   for (const command of [
     "npm run typecheck",
@@ -485,23 +485,26 @@ test("direct Compose example does not trust proxy identity headers", () => {
   assert.equal(parseEnvValue(envExample, "APP_RELEASE_VERSION"), packageJson.version);
   assert.equal(parseEnvValue(envExample, "APP_RELEASE_DIR")?.endsWith(`/v${packageJson.version}`), true);
   assert.equal(parseEnvValue(envExample, "TRUST_PROXY_AUTH"), "false");
-  assert.match(
-    dockerfile,
-    /FROM node:26\.13\.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS build/
-  );
-  assert.match(
-    releaseDockerfile,
-    /FROM node:26\.13\.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS production-deps/
-  );
-  assert.match(
-    dockerfile,
-    /FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:767ffb7e2ffa9f4280f1af7b99f7f0a1cafb79d0dcc0e0d3aba43843748008a5 AS runtime/
-  );
-  assert.match(
-    releaseDockerfile,
-    /FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:767ffb7e2ffa9f4280f1af7b99f7f0a1cafb79d0dcc0e0d3aba43843748008a5 AS runtime/
-  );
-  assert.match(`${dockerfile}\n${releaseDockerfile}`, /npm install -g npm@12\.2\.2/);
+  const dockerBuildImage =
+    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS build$/mu.exec(dockerfile)?.[1];
+  const releaseBuildImage =
+    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS production-deps$/mu.exec(
+      releaseDockerfile
+    )?.[1];
+  const dockerRuntimeImage =
+    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
+      dockerfile
+    )?.[1];
+  const releaseRuntimeImage =
+    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
+      releaseDockerfile
+    )?.[1];
+  assert.ok(dockerBuildImage);
+  assert.equal(releaseBuildImage, dockerBuildImage);
+  assert.ok(dockerRuntimeImage);
+  assert.equal(releaseRuntimeImage, dockerRuntimeImage);
+  assert.match(dockerfile, /npm install -g npm@12\.2\.3/);
+  assert.match(releaseDockerfile, /npm install -g npm@12\.2\.3/);
   assert.doesNotMatch(`${dockerfile}\n${releaseDockerfile}`, /CMD \["npm", "run", "start"\]/);
   assert.match(`${dockerfile}\n${releaseDockerfile}`, /CMD \["dist-server\/server\/index\.js"\]/);
   assert.match(

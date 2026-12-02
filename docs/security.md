@@ -462,6 +462,21 @@ storage category is used for analytics, advertising, or cross-site tracking.
 The UI references external evidence by name only; it does not upload or store
 evidence files.
 
+## Temporary runtime exception
+
+The v1.36.3 testing runtime temporarily contains Debian `libssl3t64` 3.5.9.
+Trivy exceptions for CVE-2026-107494 and CVE-2026-124709 apply only to the
+exact amd64 and arm64 package PURLs and expire at 00:00 UTC on 2026-12-16.
+The findings affect OpenSSL QUIC processing; the supported application runtime exposes
+HTTP/1.1 and does not enable QUIC or HTTP/3.
+
+Issue [#911](https://github.com/hackepeter87/betreuungskalender/issues/911)
+tracks replacement with the first verified Node.js 26 and Distroless image
+containing OpenSSL 3.5.10 or later. Repository maintainers own the exception
+and its removal. The release gate also rejects exceptions that no longer match
+a finding. Every other high or critical image finding remains a hard release
+failure.
+
 ## Logging
 
 Set `LOG_LEVEL=info` or `warn` in production. Request bodies are not logged by
