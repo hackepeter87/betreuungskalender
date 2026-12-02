@@ -6,6 +6,8 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+## [1.36.3] - 2026-12-02
+
 ### Security
 
 - Refresh the build baseline to Node.js 26.14.0 and the Distroless runtime to
@@ -15,6 +17,11 @@ project follows semantic versioning where practical.
 - Document a package-scoped exception for the two OpenSSL QUIC findings in the
   testing runtime. The application does not enable QUIC or HTTP/3; the
   exception expires at 00:00 UTC on 2026-12-16 and issue #911 tracks its removal.
+
+### Testing
+
+- Make the weekly recurring-care browser check independent of whether the
+  selected month contains four or five Fridays.
 
 ## [1.36.2] - 2026-11-16
 
