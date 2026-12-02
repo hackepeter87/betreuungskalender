@@ -421,25 +421,11 @@ test("pins the required Node and npm versions in Node-based GitHub workflows", (
     }
   }
 
-  for (const workflowPath of workflowPaths.filter((path) => !path.endsWith("release.yml"))) {
+  for (const workflowPath of workflowPaths) {
     const workflow = readFileSync(resolve(workflowPath), "utf8");
     assert.match(workflow, /node-version: 26\.14\.0/u);
-    assert.doesNotMatch(workflow, /node-version: 24\.22\.1/u);
-  }
-
-  const releaseWorkflow = readFileSync(resolve(".github/workflows/release.yml"), "utf8");
-  assert.match(releaseWorkflow, /name: Node 24 rollback compatibility/u);
-  assert.match(releaseWorkflow, /node-version: 26\.14\.0/u);
-  assert.match(releaseWorkflow, /node-version: 24\.22\.1/u);
-  for (const command of [
-    "npm run typecheck",
-    "npm run build",
-    "npm test",
-    "node dist-server/server/index.js",
-    "node scripts/backup.js",
-    "node scripts/restore-check.js"
-  ]) {
-    assert.match(releaseWorkflow, new RegExp(command.replaceAll(".", "\\."), "u"));
+    assert.doesNotMatch(workflow, /node-version:\s+24\./u);
+    assert.doesNotMatch(workflow, /Node 24 rollback compatibility/u);
   }
 });
 
