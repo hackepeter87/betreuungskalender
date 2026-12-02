@@ -20,11 +20,6 @@ non-interactive sequence: `npm ci`, `npm run release:check`, and
 `npm run build`. The frontend is built with Vite through the package script;
 Webpack is not part of the build.
 
-For `v1.36.0` only, tag validation also runs a bounded Node.js 24 rollback
-compatibility job. It verifies installation, type checking, build, core tests,
-server startup, SQLite backup, and restore. This is rollback evidence for the
-runtime transition, not a second supported production baseline.
-
 ## 3. Set the version
 
 Use the intended SemVer version before the strict check so that the expected
