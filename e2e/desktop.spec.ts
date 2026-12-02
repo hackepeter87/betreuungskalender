@@ -231,6 +231,7 @@ function futureWeeklySeriesDates(now = new Date()): {
   generationStart: string;
   generationEnd: string;
   monthKey: string;
+  expectedOccurrencesInMonth: number;
 } {
   const targetMonth = new Date(Date.UTC(
     now.getUTCFullYear(),
@@ -239,6 +240,19 @@ function futureWeeklySeriesDates(now = new Date()): {
   ));
   const firstFriday = new Date(targetMonth);
   firstFriday.setUTCDate(1 + ((5 - firstFriday.getUTCDay() + 7) % 7));
+  const followingMonth = new Date(Date.UTC(
+    targetMonth.getUTCFullYear(),
+    targetMonth.getUTCMonth() + 1,
+    1
+  ));
+  let expectedOccurrencesInMonth = 0;
+  for (
+    const occurrence = new Date(firstFriday);
+    occurrence < followingMonth;
+    occurrence.setUTCDate(occurrence.getUTCDate() + 7)
+  ) {
+    expectedOccurrencesInMonth += 1;
+  }
 
   const dateKey = (date: Date): string => date.toISOString().slice(0, 10);
   const shifted = (days: number): string => {
@@ -252,7 +266,8 @@ function futureWeeklySeriesDates(now = new Date()): {
     firstEnd: shifted(2),
     generationStart: shifted(-1),
     generationEnd: shifted(7),
-    monthKey: dateKey(targetMonth).slice(0, 7)
+    monthKey: dateKey(targetMonth).slice(0, 7),
+    expectedOccurrencesInMonth
   };
 }
 
@@ -2477,7 +2492,7 @@ test("creates a weekly multi-day care series with calendar preview", async ({
     startDateTime: string;
     status: string;
   }>).filter((entry) => entry.contactRuleId && entry.startDateTime.startsWith(dates.monthKey));
-  expect(generatedEntries).toHaveLength(5);
+  expect(generatedEntries).toHaveLength(dates.expectedOccurrencesInMonth);
   expect(generatedEntries.every((entry) => entry.status === "planned")).toBe(true);
 
   await navigate(page, "calendar");
