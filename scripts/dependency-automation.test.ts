@@ -78,14 +78,59 @@ test("external workflow actions use immutable commit references", async () => {
 test("image vulnerability scanning fails closed and still publishes review evidence", async () => {
   const workflow: unknown = parse(await read(".github/workflows/trivy.yml"));
   const steps = workflowSteps(workflow);
-  const scanner = steps.find((step) => step.name === "Run Trivy vulnerability scanner");
-  assert.ok(scanner && isUnknownRecord(scanner.with));
-  assert.equal(scanner.with.version, "v0.76.2");
-  assert.equal(scanner.with.format, "sarif");
-  assert.equal(scanner.with.template, undefined);
-  assert.equal(scanner.with.severity, "CRITICAL,HIGH");
-  assert.equal(scanner.with["exit-code"], "1");
-  assert.equal(scanner.with["limit-severities-for-sarif"], true);
+  const gateScan = steps.find((step) => step.name === "Run Trivy release gate scan");
+  assert.ok(gateScan && isUnknownRecord(gateScan.with));
+  assert.equal(gateScan.with.version, "v0.77.0");
+  assert.equal(gateScan.with.format, "json");
+  assert.equal(gateScan.with.output, "trivy-results.json");
+  assert.equal(gateScan.with.scanners, "vuln,secret");
+  assert.equal(gateScan.with.severity, "CRITICAL,HIGH");
+  assert.equal(gateScan.with["exit-code"], "0");
+  assert.equal(gateScan.with.trivyignores, undefined);
+
+  const validator = steps.find(
+    (step) => step.name === "Validate reviewed vulnerability exceptions"
+  );
+  assert.ok(validator);
+  assert.match(String(validator.run), /scripts\/validate-vulnerability-scan\.js/u);
+  assert.match(String(validator.run), /compliance\/vulnerability-exceptions\.json/u);
+
+  const evidenceScan = steps.find(
+    (step) => step.name === "Run Trivy vulnerability evidence scan"
+  );
+  assert.ok(evidenceScan && isUnknownRecord(evidenceScan.with));
+  assert.equal(evidenceScan.if, "always()");
+  assert.equal(evidenceScan.with.version, "v0.77.0");
+  assert.equal(evidenceScan.with.format, "sarif");
+  assert.equal(evidenceScan.with.output, "trivy-results.sarif");
+  assert.equal(evidenceScan.with.scanners, "vuln,secret");
+  assert.equal(evidenceScan.with.severity, "CRITICAL,HIGH");
+  assert.equal(evidenceScan.with["exit-code"], "0");
+  assert.equal(evidenceScan.with["limit-severities-for-sarif"], true);
+  assert.equal(evidenceScan.with["skip-setup-trivy"], true);
+
+  const exceptionFile: unknown = JSON.parse(
+    await read("compliance/vulnerability-exceptions.json")
+  );
+  assert.ok(isUnknownRecord(exceptionFile) && Array.isArray(exceptionFile.exceptions));
+  const exceptions = exceptionFile.exceptions.filter(isUnknownRecord);
+  assert.deepEqual(
+    exceptions.map((exception) => exception.id).sort(),
+    ["CVE-2026-107494", "CVE-2026-124709"]
+  );
+  const expectedPurls = [
+    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=amd64&distro=debian-13.8",
+    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=arm64&distro=debian-13.8"
+  ];
+  for (const exception of exceptions) {
+    assert.deepEqual(exception.purls, expectedPurls);
+    assert.equal(exception.packageName, "libssl3t64");
+    assert.equal(exception.installedVersion, "3.5.9-1~deb13u1");
+    assert.equal(exception.expiresOn, "2026-12-16");
+    assert.equal(exception.owner, "repository-maintainers");
+    assert.match(String(exception.trackingIssue), /\/issues\/911$/u);
+    assert.match(String(exception.statement), /does not enable OpenSSL QUIC or HTTP\/3/u);
+  }
 
   const upload = steps.find((step) => step.name === "Upload Trivy scan results to GitHub Security tab");
   assert.ok(upload);

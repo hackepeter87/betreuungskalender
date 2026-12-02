@@ -6,6 +6,16 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+### Security
+
+- Refresh the build baseline to Node.js 26.14.0 and the Distroless runtime to
+  remove the reported zstd finding.
+- Update vulnerable transitive `glob`, `minimatch`, and `cross-spawn`
+  dependencies.
+- Document a package-scoped exception for the two OpenSSL QUIC findings in the
+  testing runtime. The application does not enable QUIC or HTTP/3; the
+  exception expires at 00:00 UTC on 2026-12-16 and issue #911 tracks its removal.
+
 ## [1.36.2] - 2026-11-16
 
 ### Fixed

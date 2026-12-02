@@ -68,3 +68,18 @@ supported-date and maximum-duration limits as regular care entries.
 
 CSV exports encode stored text as inert spreadsheet content. They can still
 contain sensitive domain data and require the same protection as other exports.
+
+## Temporary runtime exception
+
+The v1.36.3 testing image temporarily accepts CVE-2026-107494 and
+CVE-2026-124709 in Debian's `libssl3t64` 3.5.9 package. Both findings affect
+OpenSSL QUIC processing. Betreuungskalender exposes HTTP/1.1 through its
+application listener and does not enable QUIC or HTTP/3, so that code path is
+not reachable in the supported deployment model.
+
+The exception is limited to the exact affected package PURLs, expires at
+00:00 UTC on 2026-12-16, and is tracked in
+[issue #911](https://github.com/hackepeter87/betreuungskalender/issues/911).
+Repository maintainers own its removal. It must be removed sooner if a verified
+Node.js 26 and Distroless runtime containing OpenSSL 3.5.10 or later becomes
+available. All other high and critical image findings remain release blockers.
