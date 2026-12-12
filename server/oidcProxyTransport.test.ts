@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import test from "node:test";
 import {
   createPinnedOidcFetch,
@@ -20,6 +22,41 @@ function response(status: number, location?: string): Response {
     ...(location ? { headers: { location } } : {})
   });
 }
+
+test("pinned OIDC fetch routes HTTPS requests through the configured CONNECT proxy", async (t) => {
+  let connectTarget: string | undefined;
+  const proxy = createServer();
+  proxy.on("connect", (request, socket) => {
+    connectTarget = request.url;
+    socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
+  });
+  await new Promise<void>((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(0, "127.0.0.1", resolve);
+  });
+  let transport: ReturnType<typeof createPinnedOidcFetch> | undefined;
+  t.after(async () => {
+    try {
+      await transport?.close();
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        proxy.close((error) => error ? reject(error) : resolve());
+      });
+    }
+  });
+
+  const address = proxy.address() as AddressInfo;
+  transport = createPinnedOidcFetch({
+    issuerUrl: "https://idp.example.test/realms/demo",
+    proxyUrl: `http://127.0.0.1:${address.port}`
+  });
+
+  await assert.rejects(() => transport.fetch(
+    "https://idp.example.test/realms/demo/.well-known/openid-configuration",
+    requestOptions
+  ));
+  assert.equal(connectTarget, "idp.example.test:443");
+});
 
 test("pinned OIDC fetch allows only the configured HTTPS authority", async () => {
   const calls: FetchCall[] = [];

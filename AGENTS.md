@@ -99,6 +99,12 @@ npm run build
 
 Use `npm run release:check` before a release.
 
+For upstream container availability or vulnerability decisions, never use a
+locally cached mutable tag as evidence. Run `npm run verify:runtime-candidate`
+with the candidate tags, expected versions, and deployment platform, then record
+the freshly resolved index and platform digests plus the immutable-reference
+runtime evidence before declaring an upstream blocker present or resolved.
+
 ## Data protection
 
 - Never commit real names, addresses, schedules, notes, evidence references,

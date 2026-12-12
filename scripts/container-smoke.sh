@@ -8,7 +8,10 @@ metrics_container="betreuungskalender-metrics-smoke-${suffix}"
 volume="betreuungskalender-smoke-data-${suffix}"
 metrics_volume="betreuungskalender-metrics-smoke-data-${suffix}"
 dockerfile="${DOCKERFILE:-Dockerfile}"
-expected_node_version="${EXPECTED_NODE_VERSION:-26.14.0}"
+expected_node_version="${EXPECTED_NODE_VERSION:-26.15.0}"
+expected_openssl_version="${EXPECTED_OPENSSL_VERSION:-3.5.10}"
+expected_libc_version="${EXPECTED_LIBC_VERSION:-2.41-12+deb13u6}"
+expected_libssl_version="${EXPECTED_LIBSSL_VERSION:-3.5.10-1~deb13u1}"
 legal_dir="$(mktemp -d)"
 metrics_dir="$(mktemp -d)"
 
@@ -49,6 +52,29 @@ if [[ "$actual_node_version" != "v${expected_node_version}" ]]; then
   echo "Runtime Node.js version ${actual_node_version} does not match v${expected_node_version}." >&2
   exit 1
 fi
+docker run --rm --entrypoint /nodejs/bin/node \
+  --env "EXPECTED_OPENSSL_VERSION=${expected_openssl_version}" \
+  --env "EXPECTED_LIBC_VERSION=${expected_libc_version}" \
+  --env "EXPECTED_LIBSSL_VERSION=${expected_libssl_version}" \
+  "$image" --input-type=module -e '
+    import { readFile } from "node:fs/promises";
+
+    if (process.versions.openssl !== process.env.EXPECTED_OPENSSL_VERSION) {
+      throw new Error(
+        `Runtime OpenSSL version ${process.versions.openssl} does not match ${process.env.EXPECTED_OPENSSL_VERSION}`
+      );
+    }
+
+    for (const [name, expectedVersion] of [
+      ["libc6", process.env.EXPECTED_LIBC_VERSION],
+      ["libssl3t64", process.env.EXPECTED_LIBSSL_VERSION]
+    ]) {
+      const status = await readFile(`/var/lib/dpkg/status.d/${name}`, "utf8");
+      if (!status.includes(`Version: ${expectedVersion}\n`)) {
+        throw new Error(`Runtime package ${name} does not match ${expectedVersion}`);
+      }
+    }
+  '
 docker run --rm --entrypoint /nodejs/bin/node "$image" --input-type=module -e '
   if (process.getuid?.() !== 1000) throw new Error("Runtime image must use the non-root application user");
 '

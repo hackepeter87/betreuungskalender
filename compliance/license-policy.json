@@ -32,7 +32,7 @@
       "license": "MPL-2.0",
       "reason": "Build-only accessibility test dependency; source remains unmodified and is not shipped in the runtime image."
     },
-    "dompurify@3.4.17": {
+    "dompurify@3.5.1": {
       "license": "(MPL-2.0 OR Apache-2.0)",
       "reason": "Unmodified runtime dependency distributed under its declared dual-license terms with the upstream notice."
     },

@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js 26.14 or newer in the supported LTS line
+- Node.js 26.15 or newer in the supported LTS line
 - npm 12.2.3 or newer
 - Build tools required by `better-sqlite3` if a prebuilt binary is unavailable
 - A writable directory for SQLite and backups, or a supported PostgreSQL 16-18

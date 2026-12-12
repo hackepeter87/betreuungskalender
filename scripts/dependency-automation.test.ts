@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
@@ -114,23 +116,7 @@ test("image vulnerability scanning fails closed and still publishes review evide
   );
   assert.ok(isUnknownRecord(exceptionFile) && Array.isArray(exceptionFile.exceptions));
   const exceptions = exceptionFile.exceptions.filter(isUnknownRecord);
-  assert.deepEqual(
-    exceptions.map((exception) => exception.id).sort(),
-    ["CVE-2026-107494", "CVE-2026-124709"]
-  );
-  const expectedPurls = [
-    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=amd64&distro=debian-13.8",
-    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=arm64&distro=debian-13.8"
-  ];
-  for (const exception of exceptions) {
-    assert.deepEqual(exception.purls, expectedPurls);
-    assert.equal(exception.packageName, "libssl3t64");
-    assert.equal(exception.installedVersion, "3.5.9-1~deb13u1");
-    assert.equal(exception.expiresOn, "2026-12-16");
-    assert.equal(exception.owner, "repository-maintainers");
-    assert.match(String(exception.trackingIssue), /\/issues\/911$/u);
-    assert.match(String(exception.statement), /does not enable OpenSSL QUIC or HTTP\/3/u);
-  }
+  assert.deepEqual(exceptions, []);
 
   const upload = steps.find((step) => step.name === "Upload Trivy scan results to GitHub Security tab");
   assert.ok(upload);
@@ -153,4 +139,133 @@ test("container build stages and promotions use immutable image references", asy
   assert.match(testingPromotion, /imagetools create[^\n]+"\$immutable_source"/u);
   const productionPromotion = await read(".github/workflows/promote-production.yml");
   assert.match(productionPromotion, /"\$\{\{ steps\.verify\.outputs\.immutable_ref \}\}"/u);
+});
+
+test("runtime candidate verification rejects cached-tag evidence", async () => {
+  const guidance = await read("AGENTS.md");
+  const maintenance = await read("docs/dependency-maintenance.md");
+  const packageJson: unknown = JSON.parse(await read("package.json"));
+  const directory = await mkdtemp(path.join(tmpdir(), "runtime-candidate-"));
+  const logPath = path.join(directory, "docker.log");
+  const dockerPath = path.join(directory, "docker");
+  const buildIndexDigest = `sha256:${"a".repeat(64)}`;
+  const buildPlatformDigest = `sha256:${"b".repeat(64)}`;
+  const runtimeIndexDigest = `sha256:${"c".repeat(64)}`;
+  const runtimePlatformDigest = `sha256:${"d".repeat(64)}`;
+  const manifest = (indexDigest: string, platformDigest: string): string =>
+    JSON.stringify({
+      digest: indexDigest,
+      manifests: [
+        {
+          digest: platformDigest,
+          platform: { os: "linux", architecture: "amd64" }
+        }
+      ]
+    });
+
+  assert.ok(isUnknownRecord(packageJson) && isUnknownRecord(packageJson.scripts));
+  assert.equal(
+    packageJson.scripts["verify:runtime-candidate"],
+    "bash scripts/verify-runtime-candidate.sh"
+  );
+  assert.match(guidance, /never use a\s+locally cached mutable tag as evidence/u);
+  assert.match(maintenance, /pulls both tags for the explicit deployment platform/u);
+  assert.match(maintenance, /index and platform-manifest digests/u);
+
+  await writeFile(
+    dockerPath,
+    `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\\n' "$*" >> "$DOCKER_LOG"
+if [[ -n "\${FAIL_PULL:-}" && "$*" == "$FAIL_PULL" ]]; then
+  exit 23
+fi
+if [[ "\${1:-} \${2:-} \${3:-}" == "buildx imagetools inspect" ]]; then
+  if [[ -n "\${FAIL_INSPECT:-}" && "$4" == "$FAIL_INSPECT" ]]; then
+    exit 24
+  fi
+  if [[ "$4" == *"/node:"* ]]; then
+    printf '%s\\n' "$BUILD_MANIFEST"
+  else
+    printf '%s\\n' "$RUNTIME_MANIFEST"
+  fi
+elif [[ "$1" == "run" && "$*" == *" node --version" ]]; then
+  printf 'v26.15.0\\n'
+elif [[ "$1" == "run" ]]; then
+  printf '%s\\n' '{"node":"26.15.0","openssl":"3.5.10","libc6":"fixed","libssl3t64":"fixed"}'
+fi
+`,
+    "utf8"
+  );
+  await chmod(dockerPath, 0o755);
+
+  const runVerification = (environment: Record<string, string> = {}) =>
+    spawnSync(
+      "bash",
+      [
+        "scripts/verify-runtime-candidate.sh",
+        "example.test/node:26.15.0",
+        "example.test/runtime:nonroot",
+        "26.15.0",
+        "3.5.10",
+        "linux/amd64"
+      ],
+      {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        BUILD_MANIFEST: manifest(buildIndexDigest, buildPlatformDigest),
+        DOCKER_LOG: logPath,
+        PATH: `${directory}:${process.env.PATH ?? ""}`,
+        RUNTIME_MANIFEST: manifest(runtimeIndexDigest, runtimePlatformDigest),
+        ...environment
+      }
+      }
+    );
+
+  const result = runVerification();
+
+  assert.equal(result.status, 0, `${result.stderr}\n${await readFile(logPath, "utf8")}`);
+  assert.match(result.stdout, /platform=linux\/amd64/u);
+  assert.match(result.stdout, new RegExp(`build_index_digest=${buildIndexDigest}`, "u"));
+  assert.match(result.stdout, new RegExp(`build_platform_digest=${buildPlatformDigest}`, "u"));
+  assert.match(result.stdout, new RegExp(`runtime_index_digest=${runtimeIndexDigest}`, "u"));
+  assert.match(result.stdout, new RegExp(`runtime_platform_digest=${runtimePlatformDigest}`, "u"));
+  assert.match(result.stdout, /runtime_evidence=.*"openssl":"3\.5\.10"/u);
+
+  const calls = (await readFile(logPath, "utf8")).trim().split("\n");
+  assert.deepEqual(calls.slice(0, 2), [
+    "pull --platform linux/amd64 example.test/node:26.15.0",
+    "pull --platform linux/amd64 example.test/runtime:nonroot"
+  ]);
+  assert.ok(calls.includes(`pull --platform linux/amd64 example.test/node:26.15.0@${buildPlatformDigest}`));
+  assert.ok(calls.includes(`pull --platform linux/amd64 example.test/runtime:nonroot@${runtimePlatformDigest}`));
+  assert.ok(
+    calls.some((call) =>
+      call.startsWith(`run --rm --platform linux/amd64 example.test/node:26.15.0@${buildPlatformDigest}`)
+    )
+  );
+  assert.ok(
+    calls.some((call) =>
+      call.includes("--entrypoint /nodejs/bin/node") &&
+      call.includes("--platform linux/amd64") &&
+      call.includes(`example.test/runtime:nonroot@${runtimePlatformDigest}`)
+    )
+  );
+
+  await writeFile(logPath, "", "utf8");
+  const failedPull = runVerification({
+    FAIL_PULL: "pull --platform linux/amd64 example.test/runtime:nonroot"
+  });
+  assert.equal(failedPull.status, 23);
+  assert.doesNotMatch(await readFile(logPath, "utf8"), /^run /mu);
+
+  await writeFile(logPath, "", "utf8");
+  const failedInspection = runVerification({
+    FAIL_INSPECT: "example.test/runtime:nonroot"
+  });
+  assert.notEqual(failedInspection.status, 0);
+  assert.doesNotMatch(await readFile(logPath, "utf8"), /^run /mu);
+  await rm(directory, { recursive: true, force: true });
 });

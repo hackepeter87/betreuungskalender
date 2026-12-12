@@ -58,6 +58,26 @@ Testing promotion resolves the published version to a digest and copies that
 immutable reference. Production promotion continues to require separate
 approval and the same tested digest.
 
+Local mutable-tag state is not evidence that an upstream container is available,
+missing, fixed, or still vulnerable. Refresh and verify a runtime candidate with:
+
+```bash
+npm run verify:runtime-candidate -- \
+  node:26.15.0-bookworm-slim \
+  gcr.io/distroless/nodejs26-debian13:nonroot \
+  26.15.0 \
+  3.5.10 \
+  linux/amd64
+```
+
+The command pulls both tags for the explicit deployment platform, resolves the
+current registry index and platform-manifest digests, pulls the immutable
+platform references, and runs version and package-inventory checks against the
+immutable runtime reference. Record both digests, the platform, and inventory
+output in the issue or pull request before creating or clearing an upstream
+runtime blocker. Continue to pin the reviewed index digest in both Dockerfiles;
+this command does not update files or authorize a release.
+
 ## Advisory triage
 
 Classify an advisory as applicable, not applicable, accepted temporarily, or
@@ -70,10 +90,9 @@ dependency and versions, expiry date, compensating control, owner, and a
 follow-up issue. Do not add blanket audit suppressions. Recheck the exception
 after dependency, runtime, or deployment changes and before its expiry.
 
-The current OpenSSL exception is documented in
-[`SECURITY.md`](../SECURITY.md#temporary-runtime-exception). Its two entries
-are package- and architecture-specific, expire at 00:00 UTC on 2026-12-16,
-and remain separate from the upstream replacement tracked by issue #911.
+The reviewed exception list is currently empty. Keep the validator and its
+fail-closed stale-exception checks in place for any future, separately reviewed
+exception.
 
 ## Required vulnerability gates
 
