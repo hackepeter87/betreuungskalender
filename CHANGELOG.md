@@ -12,6 +12,8 @@ project follows semantic versioning where practical.
 - Update the runtime to OpenSSL 3.5.10 and the Debian glibc security fix.
 - Remove the temporary OpenSSL QUIC vulnerability exceptions after the fixed
   runtime became available.
+- Add cache-resistant, platform-specific registry verification for upstream
+  runtime blocker decisions.
 
 ## [1.36.3] - 2026-12-02
 
