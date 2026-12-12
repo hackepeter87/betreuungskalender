@@ -6,14 +6,24 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+## [1.36.4] - 2026-12-12
+
 ### Security
 
 - Refresh the build and minimal runtime baselines to Node.js 26.15.0.
 - Update the runtime to OpenSSL 3.5.10 and the Debian glibc security fix.
+- Update vulnerable runtime and tooling dependencies, including Undici,
+  DOMPurify, and cross-spawn.
 - Remove the temporary OpenSSL QUIC vulnerability exceptions after the fixed
   runtime became available.
 - Add cache-resistant, platform-specific registry verification for upstream
   runtime blocker decisions.
+
+### Testing
+
+- Exercise the configured Undici proxy transport through a real local CONNECT
+  proxy and require immutable platform-specific runtime evidence for release
+  decisions.
 
 ## [1.36.3] - 2026-12-02
 
