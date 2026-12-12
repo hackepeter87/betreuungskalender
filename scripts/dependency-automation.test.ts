@@ -114,23 +114,7 @@ test("image vulnerability scanning fails closed and still publishes review evide
   );
   assert.ok(isUnknownRecord(exceptionFile) && Array.isArray(exceptionFile.exceptions));
   const exceptions = exceptionFile.exceptions.filter(isUnknownRecord);
-  assert.deepEqual(
-    exceptions.map((exception) => exception.id).sort(),
-    ["CVE-2026-107494", "CVE-2026-124709"]
-  );
-  const expectedPurls = [
-    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=amd64&distro=debian-13.8",
-    "pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=arm64&distro=debian-13.8"
-  ];
-  for (const exception of exceptions) {
-    assert.deepEqual(exception.purls, expectedPurls);
-    assert.equal(exception.packageName, "libssl3t64");
-    assert.equal(exception.installedVersion, "3.5.9-1~deb13u1");
-    assert.equal(exception.expiresOn, "2026-12-16");
-    assert.equal(exception.owner, "repository-maintainers");
-    assert.match(String(exception.trackingIssue), /\/issues\/911$/u);
-    assert.match(String(exception.statement), /does not enable OpenSSL QUIC or HTTP\/3/u);
-  }
+  assert.deepEqual(exceptions, []);
 
   const upload = steps.find((step) => step.name === "Upload Trivy scan results to GitHub Security tab");
   assert.ok(upload);

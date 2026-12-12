@@ -130,7 +130,7 @@ There is no cloud synchronization, analytics, or external tracking.
 
 ## Development quick start
 
-Requirements: Node.js 26.14 or newer in the supported LTS line, npm 12.2.3 or newer, and a build environment supported by
+Requirements: Node.js 26.15 or newer in the supported LTS line, npm 12.2.3 or newer, and a build environment supported by
 `better-sqlite3`.
 
 ```bash

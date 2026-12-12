@@ -13,7 +13,9 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
   REQUIRED_DOCKERIGNORE_RULES,
+  REQUIRED_BUILD_IMAGE,
   REQUIRED_GITIGNORE_RULES,
+  REQUIRED_RUNTIME_IMAGE,
   classifySensitiveArtifact,
   composePublishesAppPort,
   findMissingDockerignoreRules,
@@ -410,6 +412,17 @@ test("pins the required Node and npm versions in Node-based GitHub workflows", (
         approvedSetupNodeStep,
         `${workflowPath} must use the reviewed setup-node revision`
       );
+      const stepLines = lines.slice(
+        setupNodeIndex + 1,
+        lines.findIndex(
+          (line, index) =>
+            index > setupNodeIndex && /^\s*-\s+(?:uses|run|name):/u.test(line)
+        )
+      );
+      assert.ok(
+        stepLines.some((line) => line.trim() === "node-version: 26.15.0"),
+        `${workflowPath} must pin Node.js 26.15.0 in every setup-node step`
+      );
       const nextStep = lines
         .slice(setupNodeIndex + 1)
         .find((line) => /^\s*-\s+(?:uses|run|name):/u.test(line));
@@ -423,7 +436,6 @@ test("pins the required Node and npm versions in Node-based GitHub workflows", (
 
   for (const workflowPath of workflowPaths) {
     const workflow = readFileSync(resolve(workflowPath), "utf8");
-    assert.match(workflow, /node-version: 26\.14\.0/u);
     assert.doesNotMatch(workflow, /node-version:\s+24\./u);
     assert.doesNotMatch(workflow, /Node 24 rollback compatibility/u);
   }
@@ -472,22 +484,16 @@ test("direct Compose example does not trust proxy identity headers", () => {
   assert.equal(parseEnvValue(envExample, "APP_RELEASE_DIR")?.endsWith(`/v${packageJson.version}`), true);
   assert.equal(parseEnvValue(envExample, "TRUST_PROXY_AUTH"), "false");
   const dockerBuildImage =
-    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS build$/mu.exec(dockerfile)?.[1];
+    /^FROM (\S+) AS build$/mu.exec(dockerfile)?.[1];
   const releaseBuildImage =
-    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS production-deps$/mu.exec(
-      releaseDockerfile
-    )?.[1];
+    /^FROM (\S+) AS production-deps$/mu.exec(releaseDockerfile)?.[1];
   const dockerRuntimeImage =
-    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
-      dockerfile
-    )?.[1];
+    /^FROM (\S+) AS runtime$/mu.exec(dockerfile)?.[1];
   const releaseRuntimeImage =
-    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
-      releaseDockerfile
-    )?.[1];
-  assert.ok(dockerBuildImage);
+    /^FROM (\S+) AS runtime$/mu.exec(releaseDockerfile)?.[1];
+  assert.equal(dockerBuildImage, REQUIRED_BUILD_IMAGE);
   assert.equal(releaseBuildImage, dockerBuildImage);
-  assert.ok(dockerRuntimeImage);
+  assert.equal(dockerRuntimeImage, REQUIRED_RUNTIME_IMAGE);
   assert.equal(releaseRuntimeImage, dockerRuntimeImage);
   assert.match(dockerfile, /npm install -g npm@12\.2\.3/);
   assert.match(releaseDockerfile, /npm install -g npm@12\.2\.3/);

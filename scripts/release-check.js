@@ -4,6 +4,11 @@ import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
+export const REQUIRED_BUILD_IMAGE =
+  "node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f";
+export const REQUIRED_RUNTIME_IMAGE =
+  "gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9";
+
 export const REQUIRED_GITIGNORE_RULES = [
   ".env",
   ".env.*",
@@ -628,32 +633,26 @@ function checkDeploymentExamples(cwd, version, report) {
 
   const dockerfiles = `${dockerfile}\n${releaseDockerfile}`;
   const dockerBuildImage =
-    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS build$/mu.exec(dockerfile)?.[1];
+    /^FROM (\S+) AS build$/mu.exec(dockerfile)?.[1];
   const releaseBuildImage =
-    /^FROM (node:26\.14\.0-bookworm-slim@sha256:[0-9a-f]{64}) AS production-deps$/mu.exec(
-      releaseDockerfile
-    )?.[1];
+    /^FROM (\S+) AS production-deps$/mu.exec(releaseDockerfile)?.[1];
   const dockerRuntimeImage =
-    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
-      dockerfile
-    )?.[1];
+    /^FROM (\S+) AS runtime$/mu.exec(dockerfile)?.[1];
   const releaseRuntimeImage =
-    /^FROM (gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}) AS runtime$/mu.exec(
-      releaseDockerfile
-    )?.[1];
+    /^FROM (\S+) AS runtime$/mu.exec(releaseDockerfile)?.[1];
   const runtimeStages = [dockerfile, releaseDockerfile].map((content) =>
     content.slice(content.lastIndexOf(" AS runtime"))
   );
   if (
-    !dockerBuildImage ||
+    dockerBuildImage !== REQUIRED_BUILD_IMAGE ||
     dockerBuildImage !== releaseBuildImage ||
-    !dockerRuntimeImage ||
+    dockerRuntimeImage !== REQUIRED_RUNTIME_IMAGE ||
     dockerRuntimeImage !== releaseRuntimeImage ||
     !dockerfile.includes("npm install -g npm@12.2.3") ||
     !releaseDockerfile.includes("npm install -g npm@12.2.3")
   ) {
     report.fail(
-      "Dockerfiles must use matching digest-pinned Node.js 26.14.0 build and minimal runtime images"
+      "Dockerfiles must use matching digest-pinned Node.js 26.15.0 build and minimal runtime images"
     );
   } else if (
     runtimeStages.some((stage) => stage.includes("npm install") || stage.includes("bookworm-slim")) ||

@@ -6,6 +6,13 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+### Security
+
+- Refresh the build and minimal runtime baselines to Node.js 26.15.0.
+- Update the runtime to OpenSSL 3.5.10 and the Debian glibc security fix.
+- Remove the temporary OpenSSL QUIC vulnerability exceptions after the fixed
+  runtime became available.
+
 ## [1.36.3] - 2026-12-02
 
 ### Security
