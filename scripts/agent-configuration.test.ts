@@ -10,16 +10,18 @@ async function read(relativePath: string): Promise<string> {
   return readFile(path.join(projectRoot, relativePath), "utf8");
 }
 
-test("project subagent defaults stay economical with a V1 depth guard", async () => {
+test("project defaults pin main and economical subagent models with a V1 depth guard", async () => {
   const config = await read(".codex/config.toml");
+  const [mainDefaults] = config.split(/^\[/mu, 1);
+  assert.match(mainDefaults, /^model = "gpt-6\.2-sol"$/mu);
+  assert.match(mainDefaults, /^model_reasoning_effort = "medium"$/mu);
   assert.match(config, /^\[agents\]$/mu);
   assert.match(config, /^enabled = true$/mu);
   assert.match(config, /^max_concurrent_threads_per_session = 3$/mu);
   assert.match(config, /^max_depth = 1$/mu);
-  assert.match(config, /^default_subagent_model = "gpt-5\.6-luna"$/mu);
-  assert.match(config, /^default_subagent_reasoning_effort = "high"$/mu);
+  assert.match(config, /^default_subagent_model = "gpt-6-luna"$/mu);
+  assert.match(config, /^default_subagent_reasoning_effort = "medium"$/mu);
   assert.doesNotMatch(config, /^multi_agent_v2\s*=/mu, "a local flag cannot pin V1 for every model");
-  assert.doesNotMatch(config, /^model\s*=/mu, "the project must not override the main model");
 });
 
 test("guidance discloses that V2 does not enforce the depth guard", async () => {
@@ -38,16 +40,16 @@ test("guidance discloses that V2 does not enforce the depth guard", async () => 
 
 test("named roles pin models and explicitly forbid further delegation", async () => {
   const roles = {
-    explorer: "gpt-5.6-luna",
-    mechanic: "gpt-5.6-luna",
-    reviewer: "gpt-5.6-sol"
+    explorer: { model: "gpt-6-luna", effort: "low" },
+    mechanic: { model: "gpt-6-luna", effort: "medium" },
+    reviewer: { model: "gpt-6.2-sol", effort: "high" }
   } as const;
 
-  for (const [role, model] of Object.entries(roles)) {
+  for (const [role, { model, effort }] of Object.entries(roles)) {
     const config = await read(`.codex/agents/${role}.toml`);
     assert.match(config, new RegExp(`^name = "${role}"$`, "mu"), role);
     assert.match(config, new RegExp(`^model = "${model.replaceAll(".", "\\.")}"$`, "mu"), role);
-    assert.match(config, /^model_reasoning_effort = "high"$/mu, role);
+    assert.match(config, new RegExp(`^model_reasoning_effort = "${effort}"$`, "mu"), role);
     assert.match(config, /spawn or delegate to other agents/iu, role);
     for (const capability of [
       "apps",
