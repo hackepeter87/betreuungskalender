@@ -7,32 +7,34 @@ permissions.
 
 ## Requirements and activation
 
-The configuration was validated with `codex-cli 0.171.0`. The client must
+The configuration targets `codex-cli 0.175.0`. The client must
 support trusted project configuration in `.codex/config.toml`, custom agents in
 `.codex/agents/*.toml`, explicit model selection, and per-agent reasoning
-effort. Start a new Codex session after pulling a configuration change. Codex
-loads project configuration only for repositories marked as trusted.
+effort. Codex loads project settings only for trusted repositories. After
+checking out a configuration change, start a new Codex chat in the repository
+to load the updated named roles. Existing chats can retain the old assignments.
 
-Project settings take precedence over user settings for the keys defined here.
-No project-wide main model is set: the main agent continues to use the capable
-model selected for the current assignment.
+`.codex/config.toml` sets the project main default; it does not change personal
+or global settings. In the desktop app, open the model and reasoning control
+below the composer (open **Advanced** if it shows the Power slider). Select
+**GPT-6.2 Sol** and **Medium** before sending the next message. This changes
+the next turn's selection, not the named roles loaded for the chat.
 
 ## Roles and models
 
 | Role | Configured model | Reasoning | Use |
 | --- | --- | --- | --- |
-| Main agent | Session-selected; inspected default was `gpt-5.6-sol` | Session-selected; inspected default was `high` | Planning, decisions, difficult debugging, integration, and final acceptance |
-| `explorer` | `gpt-5.6-luna` | `high` | Read-only, targeted repository reconnaissance with cited findings |
-| `mechanic` | `gpt-5.6-luna` | `high` | Bounded changes that follow a confirmed pattern and explicit file ownership |
-| `reviewer` | `gpt-5.6-sol` | `high` | Targeted review where correctness or regression risk warrants a stronger model |
+| Main agent | `gpt-6.2-sol` | `medium` | Planning, decisions, integration, and final acceptance; use `high` for difficult debugging or architecture |
+| `explorer` | `gpt-6-luna` | `low` | Read-only, targeted repository reconnaissance with cited findings |
+| `mechanic` | `gpt-6-luna` | `medium` | Confirmed changes with explicit file ownership and verifiable acceptance criteria |
+| `reviewer` | `gpt-6.2-sol` | `high` | Independent review when correctness or regression risk justifies it |
+| Unspecified subagent | `gpt-6-luna` | `medium` | Economical default instead of inheriting the main model |
 
-The requested candidate `gpt-6-luna` was not present in the account-scoped
-model catalog returned by `codex debug models` during validation.
-`gpt-5.6-luna` is therefore the explicit lower-cost fallback for routine roles.
-This changes the model generation and advertised cost class; no numerical
-saving is claimed without measured usage data. The project default for any
-otherwise unspecified subagent is also `gpt-5.6-luna` with `high` reasoning,
-which prevents silent inheritance of the main model.
+Select `gpt-6.1-terra` explicitly for browser operation, screenshots, and
+visual UI checks with a client that exposes those tools. It is not a generic
+reviewer or automatic fallback. Use `gpt-6.1-sol` when `gpt-6.2-sol` is
+unavailable. Reserve `gpt-6.3-astra` for particularly difficult unresolved
+cases. These selections are manual, not automatic model switches.
 
 Agent files can disable unnecessary tools and instructions, but they cannot
 override the parent session's sandbox or approval policy. The explorer's
@@ -60,10 +62,12 @@ therefore cannot be disabled technically for every configured model in this
 client version. The explicit child instruction and main-agent review are the
 binding controls in that case.
 
-A focused retry is allowed after one failed attempt. After two unsuccessful
-attempts on the same problem, the main agent reassesses the approach or takes
-over. The main agent always reviews delegated output, integrates it, and runs
-the checks required for the complete issue or milestone.
+When Luna fails a clear task due to model error, the main agent takes over
+with Sol. Unclear requirements, missing permissions, and broken tests need
+diagnosis first, not a model change. A targeted retry can make sense after
+the cause is addressed. After two failed attempts on the same problem, the
+main agent reassesses or takes over. The main agent reviews delegated output,
+integrates it, and runs the required checks.
 
 ## Verification
 
@@ -75,11 +79,9 @@ codex debug models
 codex -C /path/to/betreuungskalender --strict-config doctor --summary
 ```
 
-`codex-cli 0.171.0` does not support combining `--strict-config` with
-`debug models`; use the two separate commands above. A successful
-`config.load` check proves that the installed client accepted the project
-schema. Other `doctor` checks can still report unrelated user-state or network
-problems and must be assessed separately.
+Check the configuration result in `doctor` separately from unrelated checks
+of user state or connectivity. The active desktop session's model catalog can
+also differ from the installed CLI's catalog.
 
 `scripts/agent-configuration.test.ts` provides the deterministic repository
 gate. It checks the concurrency default, explicit role models and reasoning,
@@ -96,18 +98,13 @@ Subagents view (or `/subagents`, where available) can be used to inspect the
 child thread. Record configured and runtime-confirmed assignments separately;
 never infer runtime use solely from a role name.
 
-The validation run on 2026-11-20 confirmed the configured model catalog and
-strict configuration load. A direct host-runtime probe created a child thread
-with an explicit `gpt-5.6-luna` and `high` assignment; it completed a bounded
-read-only consistency review. This confirms that the selected economical model
-can execute delegated work.
-
-Automatic project-profile selection is not yet runtime-confirmed. Two bounded
-`codex exec` probes did not provide a child-thread record: their JSON events
-contained no receiver thread, and one run reported an unsupported collaboration
-call. Text produced by the main thread named `gpt-5.6-luna`, but that alone is
-not runtime proof. Recheck the named `explorer` role in a new interactive
-session, or after a client update fixes the non-interactive collaboration path.
+On 2026-12-15, the active session advertised all models and reasoning levels
+listed here. A bounded read-only child using an explicit override completed
+with `gpt-6-luna` and `low` recorded in its turn metadata. That verifies the
+override, not automatic profile selection. Check the named roles in a new
+trusted chat by invoking each without a model override and inspecting the
+child's effective model and effort. Verify the main default separately in a
+new chat without an explicit model selection override.
 
 If a configured model disappears from the local catalog, do not let the role
 fall back silently. Select and document an available replacement appropriate to
@@ -123,4 +120,5 @@ References:
 - [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 - [Codex configuration basics](https://learn.chatgpt.com/docs/config-file/config-basic)
 - [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+- [Desktop model and reasoning selection](https://learn.chatgpt.com/docs/models?surface=app)
 

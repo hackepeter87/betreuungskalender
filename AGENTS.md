@@ -52,13 +52,18 @@ normal acceptance gates are restored.
 
 - The main agent owns planning, architecture and product decisions, ambiguous
   failures, integration, required checks, and the complete acceptance result.
+- Start with GPT-6.2 Sol at medium. Use high for difficult debugging or
+  architecture; reserve GPT-6.3 Astra for particularly difficult unresolved work.
+  Use GPT-6.1 Sol if GPT-6.2 Sol is unavailable. Select GPT-6.1 Terra explicitly
+  for browser operation, screenshots, and visual UI checks when those tools
+  are available.
 - Delegate a substantial, well-bounded subtask when doing so reduces total
   work. Bundle related routine work; do not create an agent for every trivial
   step. Use deterministic formatters, codemods, or scripts first.
-- Use `explorer` for read-only repository reconnaissance, `mechanic` for a
-  confirmed change in explicitly assigned files, and `reviewer` for targeted
-  risk-based review. Their models are fixed in `.codex/agents/`; do not rely on
-  inheritance from the main model.
+- Use `explorer` (GPT-6 Luna/low) for read-only reconnaissance, `mechanic`
+  (GPT-6 Luna/medium) for confirmed changes with assigned files and verifiable
+  acceptance criteria, and `reviewer` (GPT-6.2 Sol/high) for independent
+  review when risk warrants it. Use the pinned profiles, not model inheritance.
 - Run no more than three subagents concurrently. Give each only the required
   files, constraints, expected result, and checks. Avoid full chat histories,
   repeated repository scans, and unbounded logs.
@@ -69,9 +74,11 @@ normal acceptance gates are restored.
   binding controls in that case.
 - Give writing agents non-overlapping file ownership. Sequence overlapping or
   dependent work. Subagents report changed files, checks, and blockers briefly.
-- After one failed attempt, decide whether a targeted retry is worthwhile.
-  After two failures on the same problem, the main agent reassesses or takes
-  over.
+- If Luna fails a clear task due to model error, the main agent takes over
+  with Sol. Clarify requirements, permissions, or broken tests before retrying
+  or changing models. After two failed attempts on the same problem, the main
+  agent reassesses or takes over. Optimize for correct completion, including
+  review and rework.
 - If a configured model is unavailable, name the replacement and disclose any
   cost-class change before use. The main agent reviews and integrates every
   delegated result.

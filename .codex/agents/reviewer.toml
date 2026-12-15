@@ -1,6 +1,6 @@
 name = "reviewer"
 description = "Risk-based review of correctness, behavior, failure cases, and tests."
-model = "gpt-5.6-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 model_verbosity = "low"
 developer_instructions = """
