@@ -19,6 +19,16 @@ evaluation-only. Cluster-specific ingress, egress, storage encryption and
 backup-copy policies remain deployment responsibilities. See
 [deployment-helm.md](deployment-helm.md).
 
+## Container vulnerability review
+
+The Node.js 26.15.1 maintenance candidate still uses Debian 13
+`libc6 2.41-12+deb13u6`. Debian lists that package as affected by
+[CVE-2026-146838](https://security-tracker.debian.org/tracker/CVE-2026-146838).
+This is a package finding, not a determination that the vulnerable path is
+reachable in the application. The container gate remains in force;
+[#941](https://github.com/hackepeter87/betreuungskalender/issues/941) tracks
+the release blocker separately from the npm dependency updates.
+
 ## Stored data
 
 Depending on use, the application may store:

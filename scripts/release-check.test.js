@@ -420,8 +420,8 @@ test("pins the required Node and npm versions in Node-based GitHub workflows", (
         )
       );
       assert.ok(
-        stepLines.some((line) => line.trim() === "node-version: 26.15.0"),
-        `${workflowPath} must pin Node.js 26.15.0 in every setup-node step`
+        stepLines.some((line) => line.trim() === "node-version: 26.15.1"),
+        `${workflowPath} must pin Node.js 26.15.1 in every setup-node step`
       );
       const nextStep = lines
         .slice(setupNodeIndex + 1)
