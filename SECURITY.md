@@ -7,6 +7,10 @@
 | Current release line and `main` | Yes |
 | Older snapshots | No |
 
+The Debian 13 glibc finding CVE-2026-146838 remains under review in
+[#941](https://github.com/hackepeter87/betreuungskalender/issues/941). The
+Node.js 26.15.1 update does not fix that operating system package.
+
 ## Reporting a vulnerability
 
 Please use GitHub Security Advisories if they are enabled for the repository.

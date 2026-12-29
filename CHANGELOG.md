@@ -6,6 +6,18 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+### Security
+
+- Update transitive `semver` to 7.8.6 for CVE-2026-137201.
+- Update Nodemailer to 10.6.11 for recipient address parsing fixes.
+
+### Fixed
+
+- Update Fastify CORS to 11.4.3. The application still allows only its configured
+  origin for cross-origin requests.
+- Refresh the pinned build and runtime images to Node.js 26.15.1. This update
+  does not resolve the tracked Debian 13 glibc finding.
+
 ## [1.36.4] - 2026-12-12
 
 ### Security

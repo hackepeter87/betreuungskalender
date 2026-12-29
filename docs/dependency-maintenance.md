@@ -63,9 +63,9 @@ missing, fixed, or still vulnerable. Refresh and verify a runtime candidate with
 
 ```bash
 npm run verify:runtime-candidate -- \
-  node:26.15.0-bookworm-slim \
+  node:26.15.1-bookworm-slim \
   gcr.io/distroless/nodejs26-debian13:nonroot \
-  26.15.0 \
+  26.15.1 \
   3.5.10 \
   linux/amd64
 ```
