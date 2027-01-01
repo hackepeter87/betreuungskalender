@@ -69,8 +69,10 @@ historical evidence and are not rewritten to match later releases.
 - Driver-specific operational backups plus portable, dry-run-validated instance
   transfers, separate CSV exports, neutral PDF reports, and A4 print view
 - External calendar overlays from local `.ics` files or HTTPS feed URLs, with
-  source visibility and optional holiday-source derivation; imported events do
-  not affect care statistics or reports
+  source visibility and optional holiday-source derivation. Imports are bounded
+  per instance, and feeds are public-only by default. Operators can opt in to
+  [exact private HTTPS destinations](docs/configuration.md#private-external-calendar-destinations).
+  Imported events do not affect care statistics or reports.
 - Revocable iCalendar subscription feeds for all visible care entries or a
   selected care party; existing legacy user-created feeds remain valid
 - First-use setup, owner bootstrap, application memberships, member
@@ -398,7 +400,8 @@ recovery, and direct Node.js fallback guidance:
 
 ## Mobile, iPhone, iPad, and PWA
 
-- iPhone uses a compact agenda and safe-area-aware bottom navigation.
+- iPhone shows a compact month on the dashboard and opens the dedicated
+  calendar in agenda view. Bottom navigation respects the safe area.
 - iPad and desktop retain calendar and side navigation layouts.
 - Forms use native date/time inputs and touch targets.
 - Supported browsers offer a dismissible install suggestion after setup. On

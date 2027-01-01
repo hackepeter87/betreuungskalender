@@ -15,6 +15,7 @@ import { FieldHelpButton, FieldHelpLabel } from "../components/FieldHelp";
 import { Icon, type IconName } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { MonthToolbar } from "../components/MonthToolbar";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useI18n } from "../i18n/I18nProvider";
 import { copy } from "../i18n/catalog";
 import { api } from "../lib/api";
@@ -38,7 +39,8 @@ export function DashboardPage({
   onOpenEntries: () => void;
   onOpenBackup: () => void;
 }) {
-  const { locale, intlLocale } = useI18n();
+  const { locale, intlLocale, t } = useI18n();
+  const isMobile = useMediaQuery("(max-width: 767px)");
   const {
     data,
     closeMonth,
@@ -146,9 +148,8 @@ export function DashboardPage({
     <div className="page" data-testid="page-dashboard">
       <div className="page-header">
         <div>
-          <p className="page-header__context">{copy(locale, "dashboard", "context")}</p>
           <div className="action-with-help">
-            <h1>{formatMonth(monthKey, intlLocale)}</h1>
+            <h1>{t("nav.dashboard")}</h1>
             <FieldHelpButton fieldId="analytics.month" showRequirement={false} />
           </div>
         </div>
@@ -189,73 +190,6 @@ export function DashboardPage({
         </section>
       ) : null}
 
-      <section className="panel dashboard-upcoming-panel">
-        <div className="panel__header panel__header--compact">
-          <div>
-            <h2>{copy(locale, "dashboard", "upcoming")}</h2>
-            <p>{copy(locale, "dashboard", "upcomingDescription")}</p>
-          </div>
-        </div>
-        <div className="upcoming-list upcoming-list--prominent">
-          {upcoming.map((entry) => (
-            <button type="button" key={entry.id} onClick={() => onEditEntry(entry)}>
-              <span className="upcoming-list__date">{formatDate(entry.startDateTime, intlLocale)}</span>
-              <strong>
-                {entry.childIds.map((id) => data.children.find((child) => child.id === id)?.name).filter(Boolean).join(locale === "en" ? " and " : " und ")}
-              </strong>
-              <small>{entry.status === "planned" ? copy(locale, "dashboard", "plannedTitle") : copy(locale, "dashboard", "completed")}{entry.overnight ? ` · ${copy(locale, "agenda", "overnight")}` : ""}</small>
-            </button>
-          ))}
-          {upcoming.length === 0 ? <p className="empty-copy empty-copy--padded">{copy(locale, "dashboard", "noUpcoming")}</p> : null}
-        </div>
-      </section>
-
-      <section className="metric-grid metric-grid--desktop" aria-label={copy(locale, "dashboard", "metrics")}>
-        {metrics.map((metric) => (
-          <article className="metric-card" key={metric.label}>
-            <span className={`metric-card__icon metric-card__icon--${metric.tone}`}>
-              <Icon name={metric.icon} size={22} />
-            </span>
-            <span>
-              <small>{metric.label}</small>
-              <strong>{metric.value}</strong>
-              <em>{metric.detail}</em>
-            </span>
-          </article>
-        ))}
-      </section>
-      <section className="metric-grid metric-grid--mobile" aria-label={copy(locale, "dashboard", "mobileMetrics")}>
-        {mobileMetrics.map((metric) => {
-          const content = (
-            <>
-              <span className={`metric-card__icon metric-card__icon--${metric.tone}`}>
-                <Icon name={metric.icon} size={22} />
-              </span>
-              <span>
-                <small>{metric.label}</small>
-                <strong>{metric.value}</strong>
-                <em>{metric.detail}</em>
-              </span>
-            </>
-          );
-          return metric.onClick ? (
-            <button
-              className="metric-card metric-card--button"
-              key={metric.label}
-              type="button"
-              data-testid={metric.testId}
-              onClick={metric.onClick}
-            >
-              {content}
-            </button>
-          ) : (
-            <article className="metric-card" key={metric.label}>
-              {content}
-            </article>
-          );
-        })}
-      </section>
-
       {closure ? (
         <section className={`closure-banner ${closure.changedAfterCloseAt ? "closure-banner--warning" : ""}`}>
           <Icon name="lock" size={20} />
@@ -269,15 +203,14 @@ export function DashboardPage({
         </section>
       ) : null}
 
-      <div className="dashboard-layout">
+      <div className="dashboard-planning" data-testid="dashboard-planning">
         <section className="panel calendar-panel">
           <div className="panel__header">
             <div>
               <h2>{copy(locale, "dashboard", "calendar")}</h2>
-              <p>{copy(locale, "dashboard", "calendarDescription")}</p>
             </div>
-            <button className="button button--quiet" type="button" onClick={onOpenCalendar}>
-              {copy(locale, "dashboard", "largeView")}
+            <button className="button button--quiet" type="button" onClick={onOpenCalendar} aria-label={copy(locale, "dashboard", "openCalendar")}>
+              {copy(locale, "dashboard", "openCalendar")}
               <Icon name="chevronRight" size={16} />
             </button>
           </div>
@@ -291,8 +224,9 @@ export function DashboardPage({
             onSelectEntry={onEditEntry}
             onSelectUnavailable={() => onOpenCalendar()}
             allowCreate={canCreateAppointments && canWrite}
+            compact={isMobile}
           />
-          <div className="calendar-legend">
+          {!isMobile ? <div className="calendar-legend">
             {data.children.map((child) => (
               <span key={child.id}><span className="child-dot" style={{ backgroundColor: child.color }} />{child.name}</span>
             ))}
@@ -301,8 +235,33 @@ export function DashboardPage({
             <span><span className="legend-line legend-line--cancelled" />{copy(locale, "dashboard", "cancelled")}</span>
             <span><span className="legend-line legend-line--external" />{copy(locale, "dashboard", "externalCalendar")}</span>
             <span><span className="legend-line legend-line--unavailable" />{copy(locale, "dashboard", "unavailability")}</span>
+          </div> : null}
+        </section>
+
+        <section className="panel dashboard-upcoming-panel">
+          <div className="panel__header panel__header--compact">
+            <div>
+              <h2>{copy(locale, "dashboard", "upcoming")}</h2>
+              <p>{copy(locale, "dashboard", "upcomingDescription")}</p>
+            </div>
+          </div>
+          <div className="upcoming-list upcoming-list--prominent">
+            {upcoming.map((entry) => (
+              <button type="button" key={entry.id} onClick={() => onEditEntry(entry)}>
+                <span className="upcoming-list__date">{formatDate(entry.startDateTime, intlLocale)}</span>
+                <strong>
+                  {entry.childIds.map((id) => data.children.find((child) => child.id === id)?.name).filter(Boolean).join(locale === "en" ? " and " : " und ")}
+                </strong>
+                <small>{entry.status === "planned" ? copy(locale, "dashboard", "plannedTitle") : copy(locale, "dashboard", "completed")}{entry.overnight ? ` · ${copy(locale, "agenda", "overnight")}` : ""}</small>
+              </button>
+            ))}
+            {upcoming.length === 0 ? <p className="empty-copy empty-copy--padded">{copy(locale, "dashboard", "noUpcoming")}</p> : null}
           </div>
         </section>
+
+      </div>
+
+      <div className="dashboard-layout">
 
         {openConfirmations.length ? (
           <section className="panel confirmation-panel dashboard-confirmation-panel" data-testid="open-confirmations">
@@ -398,6 +357,52 @@ export function DashboardPage({
           </div>
         </section>
       </div>
+
+      <section className="metric-grid metric-grid--desktop" aria-label={copy(locale, "dashboard", "metrics")}>
+        {metrics.map((metric) => (
+          <article className="metric-card" key={metric.label}>
+            <span className={`metric-card__icon metric-card__icon--${metric.tone}`}>
+              <Icon name={metric.icon} size={22} />
+            </span>
+            <span>
+              <small>{metric.label}</small>
+              <strong>{metric.value}</strong>
+              <em>{metric.detail}</em>
+            </span>
+          </article>
+        ))}
+      </section>
+      <section className="metric-grid metric-grid--mobile" aria-label={copy(locale, "dashboard", "mobileMetrics")}>
+        {mobileMetrics.map((metric) => {
+          const content = (
+            <>
+              <span className={`metric-card__icon metric-card__icon--${metric.tone}`}>
+                <Icon name={metric.icon} size={22} />
+              </span>
+              <span>
+                <small>{metric.label}</small>
+                <strong>{metric.value}</strong>
+                <em>{metric.detail}</em>
+              </span>
+            </>
+          );
+          return metric.onClick ? (
+            <button
+              className="metric-card metric-card--button"
+              key={metric.label}
+              type="button"
+              data-testid={metric.testId}
+              onClick={metric.onClick}
+            >
+              {content}
+            </button>
+          ) : (
+            <article className="metric-card" key={metric.label}>
+              {content}
+            </article>
+          );
+        })}
+      </section>
 
       {showClosure ? (
         <Modal

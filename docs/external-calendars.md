@@ -31,14 +31,16 @@ reschedule, or cancel the actual care entry.
 ## Feed URLs
 
 Feed URLs must use HTTPS, must not contain embedded username/password
-credentials, and may resolve only to public internet addresses. Literal IP
+credentials, and by default may resolve only to public internet addresses. Literal IP
 addresses, all DNS answers, and every redirect target are checked. Mixed DNS
 answers that contain a local, private, reserved, or otherwise non-public
-address are rejected. The selected public address is pinned to the HTTPS
+address are rejected. Operators can opt in to
+[exact private HTTPS destinations](configuration.md#private-external-calendar-destinations)
+for a trusted feed host. The selected approved address is pinned to the HTTPS
 connection so a later DNS change cannot redirect that request. Feed URLs may
-still contain bearer-like query tokens from the calendar provider. Treat them
-like passwords. The server stores the full URL so the feed can be refreshed,
-but API responses and the UI show only a redacted URL.
+still contain bearer-like tokens in the path or query. Treat them like passwords.
+The server stores the full URL so the feed can be refreshed, but API responses
+and the UI show only the origin (scheme, hostname and port).
 
 Refreshing a URL feed validates the new content before replacing stored events.
 If refresh fails, the existing events remain available and the source records a
@@ -49,7 +51,13 @@ generic refresh error.
 Files and fetched feeds are limited to 1 MB and 2,000 events. A single imported
 event may cover at most 366 occupied calendar days, and one import or refresh
 may cover at most 20,000 occupied event days in total. Calendar queries return
-at most 10,000 matching external events. Feed downloads
+at most 10,000 matching external events. Each instance can import up to 20
+sources and 10,000 stored events across all sources, including hidden ones.
+Replacing or refreshing counts the replacement events instead of the old ones.
+An over-limit import does not delete or replace previous data. Instance restore
+and portable transfers keep their existing separate limits; if they restore a
+larger calendar collection, delete unused sources to regain import capacity.
+Feed downloads
 allow at most five redirects and use one timeout for DNS resolution, redirects,
 transfer, and body processing. Both transferred and decompressed content are
 size-limited. Recurrence rules (`RRULE`) are rejected rather than silently

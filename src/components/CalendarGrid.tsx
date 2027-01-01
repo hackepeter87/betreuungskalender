@@ -17,6 +17,12 @@ interface OpenDay {
   anchor: DOMRect;
 }
 
+function shortChildName(name: string) {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  const initial = rest.at(-1);
+  return first && initial?.length === 1 ? `${first[0]}. ${initial}` : first;
+}
+
 export function CalendarGrid({
   monthKey,
   entries,
@@ -28,7 +34,8 @@ export function CalendarGrid({
   onSelectDate,
   onSelectEntry,
   onSelectUnavailable,
-  allowCreate = true
+  allowCreate = true,
+  compact = false
 }: {
   monthKey: string;
   entries: CareEntry[];
@@ -41,13 +48,14 @@ export function CalendarGrid({
   onSelectEntry: (entry: CareEntry) => void;
   onSelectUnavailable?: (period: UnavailablePeriod) => void;
   allowCreate?: boolean;
+  compact?: boolean;
 }) {
   const { locale, intlLocale } = useI18n();
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
   const dayTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeDay = useCallback(() => setOpenDay(null), []);
   const dayDialogRef = useDialogFocus<HTMLElement>(closeDay, Boolean(openDay), dayTriggerRef);
-  const calendarDays = useMemo(() => getCalendarDays(monthKey), [monthKey]);
+  const calendarDays = useMemo(() => getCalendarDays(monthKey, { compactWeeks: compact }), [compact, monthKey]);
   const visibleDateRange = useMemo(() => ({
     clipStart: calendarDays[0]?.dateKey ?? `${monthKey}-01`,
     clipEnd: calendarDays.at(-1)?.dateKey ?? `${monthKey}-01`,
@@ -102,20 +110,92 @@ export function CalendarGrid({
     "--day-popover-left": `${Math.max(12, Math.min(openDay.anchor.left, window.innerWidth - 372))}px`,
     "--day-popover-top": `${Math.max(12, Math.min(openDay.anchor.bottom + 8, window.innerHeight - 460))}px`
   } as CSSProperties : undefined;
+  const dayOpensDetails = !allowCreate || compact;
 
   return (
-    <div className="calendar-wrap">
+    <div className={`calendar-wrap${compact ? " calendar-wrap--compact" : ""}`}>
       <div className="calendar-weekdays">
         <div className="calendar-weekdays__week">{copy(locale, "calendar", "weekNumber")}</div>
         {copyList(locale, "calendar", "weekdays").map((label) => <div key={label}>{label}</div>)}
       </div>
       <div className="calendar-grid">
-        {calendarDays.map((day) => {
+        {calendarDays.map((day, index) => {
           const dayEntries = entriesByDate.get(day.dateKey) ?? [];
           const dayUnavailable = unavailableByDate.get(day.dateKey) ?? [];
           const dayExternal = externalByDate.get(day.dateKey) ?? [];
           const dayHolidays = holidaysByDate.get(day.dateKey) ?? [];
           const visibleCount = dayEntries.length + dayUnavailable.length + dayExternal.length + dayHolidays.length;
+          const weekNumber = index % 7 === 0 ? (
+            <div className="calendar-week-number" aria-label={`${copy(locale, "calendar", "weekNumber")} ${isoWeekNumber(day.dateKey)}`}>
+              {isoWeekNumber(day.dateKey)}
+            </div>
+          ) : null;
+          const dayClassName = [
+            "calendar-day",
+            day.inMonth ? "" : "calendar-day--muted",
+            day.isToday ? "calendar-day--today" : "",
+            day.isWeekend ? "calendar-day--weekend" : ""
+          ].filter(Boolean).join(" ");
+          const previews = compact ? [
+            ...dayEntries.slice(0, 2).map((entry) => ({
+              id: entry.id,
+              variant: entry.status,
+              label: entry.status === "cancelled" ? copy(locale, "calendar", "shortCancelled")
+                : entry.additionalCare ? copy(locale, "calendar", "shortAdditional")
+                  : entry.childIds.length > 1 ? copy(locale, "calendar", "shortBothChildren")
+                    : shortChildName(childMap.get(entry.childIds[0] ?? "")?.name ?? "") || copy(locale, "calendar", "entry")
+            })),
+            ...dayHolidays.slice(0, 2).map(({ id }) => ({ id, variant: "holiday", label: copy(locale, "calendar", "holidayItems") })),
+            ...dayUnavailable.slice(0, 2).map(({ id, scope, dutyRelated }) => ({
+              id,
+              variant: "unavailable",
+              label: copy(locale, "calendar", catalogKey("calendar", scope === "external_contact_block" ? "shortBlocked" : dutyRelated ? "shortDuty" : "shortAway"))
+            })),
+            ...dayExternal.slice(0, 2).map(({ id }) => ({ id, variant: "external", label: copy(locale, "calendar", "shortExternal") }))
+          ].slice(0, 2) : [];
+          const hiddenCount = visibleCount - previews.length;
+          const previewLabel = compact ? [
+            copy(locale, "calendar", "dayEntryCount", { count: visibleCount }),
+            ...previews.map(({ label }) => label)
+          ].join(", ") : "";
+          const dayButton = (
+            <button
+              className="calendar-day__number"
+              type="button"
+              data-testid={`calendar-day-${day.dateKey}`}
+              onClick={(event) => {
+                if (dayOpensDetails) {
+                  dayTriggerRef.current = event.currentTarget;
+                  setOpenDay({ dateKey: day.dateKey, anchor: event.currentTarget.getBoundingClientRect() });
+                } else {
+                  onSelectDate(day.dateKey);
+                }
+              }}
+              aria-current={compact && day.isToday ? "date" : undefined}
+              aria-haspopup={dayOpensDetails ? "dialog" : undefined}
+              aria-label={dayOpensDetails
+                ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}${compact ? `, ${previewLabel}` : ""}`
+                : `${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
+            >
+              {compact ? <>
+                <span className="calendar-day__preview-heading">
+                  {day.day}
+                  {hiddenCount > 0 && <small aria-hidden="true">{hiddenCount > 99 ? "99+" : `+${hiddenCount}`}</small>}
+                </span>
+                {previews.map(({ id, variant, label }) => (
+                  <span className={`calendar-event calendar-event--${variant}`} key={`${variant}-${id}`}>{label}</span>
+                ))}
+              </> : day.day}
+            </button>
+          );
+          if (compact) {
+            return (
+              <Fragment key={day.dateKey}>
+                {weekNumber}
+                <div className={dayClassName}>{dayButton}</div>
+              </Fragment>
+            );
+          }
           const maxRenderedEvents = 3;
           const renderedExternal = dayExternal.slice(0, 1);
           const renderedHolidays = dayHolidays.slice(0, 1);
@@ -132,29 +212,9 @@ export function CalendarGrid({
             renderedEntries.length;
           return (
             <Fragment key={day.dateKey}>
-            {calendarDays.indexOf(day) % 7 === 0 ? (
-              <div className="calendar-week-number" aria-label={`${copy(locale, "calendar", "weekNumber")} ${isoWeekNumber(day.dateKey)}`}>
-                {isoWeekNumber(day.dateKey)}
-              </div>
-            ) : null}
-            <div
-              className={[
-                "calendar-day",
-                day.inMonth ? "" : "calendar-day--muted",
-                day.isToday ? "calendar-day--today" : "",
-                day.isWeekend ? "calendar-day--weekend" : ""
-              ].filter(Boolean).join(" ")}
-            >
-              <button
-                className="calendar-day__number"
-                type="button"
-                data-testid={`calendar-day-${day.dateKey}`}
-                onClick={() => onSelectDate(day.dateKey)}
-                disabled={!allowCreate}
-                aria-label={`${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
-              >
-                {day.day}
-              </button>
+            {weekNumber}
+            <div className={dayClassName}>
+              {dayButton}
               <div className="calendar-day__entries">
                 {renderedExternal.map((event) => (
                   <span className="calendar-event calendar-event--external" key={`external-${event.id}`} title={`${event.sourceName}: ${event.title}`} style={{ borderColor: event.sourceColor }} data-testid={`external-calendar-event-${event.id}`}>
@@ -208,11 +268,11 @@ export function CalendarGrid({
                         ? childMap.get(firstChildId)?.name ?? copy(locale, "calendar", "entry")
                         : copy(locale, "calendar", "entry");
                   const shortEntryLabel = entry.status === "cancelled"
-                    ? locale === "en" ? "Cancelled" : "Ausfall"
+                    ? locale === "en" ? "Cancelled" : copy(locale, "calendar", "shortCancelled")
                     : entry.additionalCare
-                      ? locale === "en" ? "Extra" : "Zusatz"
+                      ? copy(locale, "calendar", "shortAdditional")
                     : entry.childIds.length > 1
-                      ? locale === "en" ? "All" : "Beide"
+                        ? copy(locale, "calendar", "shortBothChildren")
                       : entryLabel;
                   const ruleStateLabel = entry.status === "cancelled"
                     ? copy(locale, "calendar", "ruleCancelled")
@@ -318,6 +378,7 @@ export function CalendarGrid({
               {openDayHolidays.length ? <section><h3>{copy(locale, "calendar", "holidayItems")}</h3>{openDayHolidays.map((period) => <div className="calendar-day-popover__item is-static" key={period.id}><Icon name="sun" size={16} /><span><strong>{period.name}</strong></span></div>)}</section> : null}
               {openDayUnavailable.length ? <section><h3>{copy(locale, "calendar", "unavailableItems")}</h3>{openDayUnavailable.map((period) => onSelectUnavailable ? <button className="calendar-day-popover__item" type="button" key={period.id} onClick={() => { setOpenDay(null); onSelectUnavailable(period); }}><Icon name="briefcase" size={16} /><span><strong>{unavailableCategoryLabels[period.category]}</strong><small>{formatTime(period.startDateTime, intlLocale)}–{formatTime(period.endDateTime, intlLocale)}</small></span><Icon name="chevronRight" size={16} /></button> : <div className="calendar-day-popover__item is-static" key={period.id}><Icon name="briefcase" size={16} /><span><strong>{unavailableCategoryLabels[period.category]}</strong></span></div>)}</section> : null}
               {openDayExternal.length ? <section><h3>{copy(locale, "calendar", "externalItems")}</h3>{openDayExternal.map((event) => <div className="calendar-day-popover__item is-static" key={event.id}><Icon name="calendar" size={16} /><span><strong>{event.title}</strong><small>{event.sourceName}</small></span></div>)}</section> : null}
+              {!openDayEntries.length && !openDayHolidays.length && !openDayUnavailable.length && !openDayExternal.length ? <p className="empty-copy">{copy(locale, "calendar", "dayEmpty")}</p> : null}
             </div>
             {allowCreate ? <footer className="calendar-day-popover__footer"><button className="button button--primary" type="button" onClick={() => { setOpenDay(null); onSelectDate(openDay.dateKey); }}><Icon name="plus" size={17} />{copy(locale, "calendar", "createOnDay")}</button></footer> : null}
           </section>

@@ -908,13 +908,16 @@ test("historical sync requires a current preview and suppresses automatic confir
   });
 });
 
-async function createChangeTestRule(persistence: DatabaseExecutor): Promise<void> {
+async function createChangeTestRule(
+  persistence: DatabaseExecutor,
+  endDate = "2026-07-31"
+): Promise<void> {
   await upsertContactRule({
     id: "rule-change",
     rule: {
       name: "Wöchentliche Testregel",
       startDate: "2026-07-03",
-      endDate: "2026-07-31",
+      endDate,
       timezone: "Europe/Berlin",
       recurrence: { kind: "weekly", intervalWeeks: 1, weekdays: ["FR"] },
       segments: [{
@@ -940,6 +943,157 @@ async function createChangeTestRule(persistence: DatabaseExecutor): Promise<void
     now: timestamp
   });
 }
+
+function insertClosedMonth(database: Database.Database, monthKey: string): void {
+  database.prepare(`
+    INSERT INTO monthly_closings (
+      id, month_key, summary_json, closed_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `).run(`closing-${monthKey}`, monthKey, "{}", "tester", timestamp, timestamp);
+}
+
+function changedAfterCloseAt(database: Database.Database, monthKey: string): string | null {
+  return (database.prepare(`
+    SELECT changed_after_close_at AS changedAfterCloseAt
+    FROM monthly_closings WHERE month_key = ?
+  `).get(monthKey) as { changedAfterCloseAt: string | null }).changedAfterCloseAt;
+}
+
+test("recurring-care occurrence changes mark closed months but exact no-ops do not", async () => {
+  await withDatabase(async (database, persistence) => {
+    insertChild(database);
+    await createChangeTestRule(persistence);
+    const selected = database.prepare(`
+      SELECT id FROM care_entries
+      WHERE contact_rule_id = 'rule-change' AND rule_occurrence_date = '2026-07-10'
+    `).get() as { id: string };
+    insertClosedMonth(database, "2026-07");
+    insertClosedMonth(database, "2026-08");
+    insertClosedMonth(database, "2026-09");
+
+    const noOpRequest = {
+      selectedEntryId: selected.id,
+      scope: "occurrence" as const,
+      proposedEntry: {
+        startDateTime: "2026-07-10T16:00",
+        endDateTime: "2026-07-10T18:00",
+        childIds: ["child-a", "child-a"]
+      }
+    };
+    const noOpPreview = await previewContactRuleChange("rule-change", noOpRequest, persistence, timestamp);
+    await applyContactRuleChange({
+      ruleId: "rule-change",
+      request: { ...noOpRequest, previewFingerprint: noOpPreview.fingerprint },
+      userEmail: "tester",
+      database: persistence,
+      now: timestamp
+    });
+    assert.equal(changedAfterCloseAt(database, "2026-07"), null);
+
+    const movedRequest = {
+      ...noOpRequest,
+      proposedEntry: {
+        ...noOpRequest.proposedEntry,
+        startDateTime: "2026-09-10",
+        endDateTime: "2026-09-11"
+      }
+    };
+    const movedPreview = await previewContactRuleChange("rule-change", movedRequest, persistence, timestamp);
+    await applyContactRuleChange({
+      ruleId: "rule-change",
+      request: { ...movedRequest, previewFingerprint: movedPreview.fingerprint },
+      userEmail: "tester",
+      database: persistence,
+      now: timestamp
+    });
+    assert.equal(changedAfterCloseAt(database, "2026-07"), timestamp);
+    assert.equal(changedAfterCloseAt(database, "2026-08"), null);
+    assert.equal(changedAfterCloseAt(database, "2026-09"), timestamp);
+  });
+});
+
+test("recurring-care series synchronization marks restored generated child links in closed months", async () => {
+  await withDatabase(async (database, persistence) => {
+    insertChild(database);
+    await createChangeTestRule(persistence);
+    const selected = database.prepare(`
+      SELECT id FROM care_entries
+      WHERE contact_rule_id = 'rule-change' AND rule_occurrence_date = '2026-07-10'
+    `).get() as { id: string };
+    database.prepare(`
+      UPDATE care_entry_children SET deleted_at = ?, updated_at = ?
+      WHERE care_entry_id = ? AND child_id = 'child-a'
+    `).run(timestamp, timestamp, selected.id);
+    insertClosedMonth(database, "2026-07");
+
+    const request = {
+      selectedEntryId: selected.id,
+      scope: "series" as const,
+      proposedRule: {
+        name: "Wöchentliche Testregel",
+        startDate: "2026-07-03",
+        endDate: "2026-07-31",
+        timezone: "Europe/Berlin" as const,
+        recurrence: { kind: "weekly" as const, intervalWeeks: 1, weekdays: ["FR" as const] },
+        segments: [{ id: "visit", startDayOffset: 0, startTime: "16:00", endDayOffset: 0, endTime: "18:00" }],
+        syncHorizonMonths: 12,
+        childIds: ["child-a"],
+        active: true
+      }
+    };
+    const preview = await previewContactRuleChange("rule-change", request, persistence, timestamp);
+    await applyContactRuleChange({
+      ruleId: "rule-change",
+      request: { ...request, previewFingerprint: preview.fingerprint },
+      userEmail: "tester",
+      database: persistence,
+      now: timestamp
+    });
+
+    assert.equal(changedAfterCloseAt(database, "2026-07"), timestamp);
+    const restored = database.prepare(`
+      SELECT deleted_at AS deletedAt FROM care_entry_children
+      WHERE care_entry_id = ? AND child_id = 'child-a'
+    `).get(selected.id) as { deletedAt: string | null };
+    assert.equal(restored.deletedAt, null);
+  });
+});
+
+test("recurring-care midnight end marks only occupied months", async () => {
+  await withDatabase(async (database, persistence) => {
+    insertChild(database);
+    await upsertContactRule({
+      id: "rule-midnight",
+      rule: {
+        name: "Monatswechsel Testregel",
+        startDate: "2026-07-31",
+        endDate: "2026-08-01",
+        timezone: "Europe/Berlin",
+        recurrence: { kind: "weekly", intervalWeeks: 1, weekdays: ["FR"] },
+        segments: [{ id: "overnight", startDayOffset: 0, startTime: "23:00", endDayOffset: 1, endTime: "00:00" }],
+        syncHorizonMonths: 12,
+        childIds: ["child-a"],
+        active: true
+      },
+      createdBy: "tester",
+      updatedBy: "tester",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      database: persistence
+    });
+    insertClosedMonth(database, "2026-07");
+    insertClosedMonth(database, "2026-08");
+
+    await syncContactRule("rule-midnight", {
+      database: persistence,
+      userEmail: "tester",
+      now: timestamp
+    });
+
+    assert.equal(changedAfterCloseAt(database, "2026-07"), timestamp);
+    assert.equal(changedAfterCloseAt(database, "2026-08"), null);
+  });
+});
 
 test("recurring-care change preview is write-free and binds persisted evidence", async () => {
   await withDatabase(async (database, persistence) => {

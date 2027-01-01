@@ -4,13 +4,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dashboard-layout {
+  .dashboard-planning {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .dashboard-sidebar {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 
 @media (min-width: 768px) and (max-width: 1199px) {
@@ -65,12 +62,6 @@
     min-height: 64px;
   }
 
-  .metric-grid--mobile .metric-card {
-    align-items: flex-start;
-    min-height: 74px;
-    padding: 11px 12px;
-  }
-
   .metric-card {
     align-items: flex-start;
     gap: 9px;
@@ -91,20 +82,8 @@
     display: none;
   }
 
-  .dashboard-upcoming-panel {
-    margin-bottom: 12px;
-  }
-
   .upcoming-list--prominent {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .dashboard-layout > .calendar-panel {
-    display: none;
   }
 
   .upcoming-list--prominent button {

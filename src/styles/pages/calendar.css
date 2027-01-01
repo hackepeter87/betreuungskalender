@@ -47,9 +47,13 @@
   min-width: 660px;
 }
 
-.calendar-weekdays {
+.calendar-weekdays,
+.calendar-grid {
   display: grid;
   grid-template-columns: 38px repeat(7, minmax(0, 1fr));
+}
+
+.calendar-weekdays {
   height: 38px;
   border-bottom: 1px solid var(--color-border-default);
   color: var(--color-text-control);
@@ -68,11 +72,6 @@
   border-right: 0;
 }
 
-.calendar-grid {
-  display: grid;
-  grid-template-columns: 38px repeat(7, minmax(0, 1fr));
-}
-
 .calendar-weekdays__week,
 .calendar-week-number {
   background: var(--surface-soft);
@@ -81,23 +80,24 @@
   font-weight: 750;
 }
 
+.calendar-day,
+.calendar-week-number {
+  min-height: 105px;
+  border-right: 1px solid var(--color-border-default);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
 .calendar-week-number {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  min-height: 105px;
   padding-top: 12px;
-  border-right: 1px solid var(--color-border-default);
-  border-bottom: 1px solid var(--color-border-default);
 }
 
 .calendar-day {
   position: relative;
   min-width: 0;
-  min-height: 105px;
   padding: 7px;
-  border-right: 1px solid var(--color-border-default);
-  border-bottom: 1px solid var(--color-border-default);
   background: var(--color-surface-panel);
 }
 
@@ -303,8 +303,6 @@ button.calendar-day-popover__item:hover {
 
 .calendar-event--planned {
   border-style: dashed;
-  border-color: var(--color-status-warning-border);
-  background: var(--color-status-warning-surface);
 }
 
 .calendar-event--cancelled {
@@ -314,14 +312,13 @@ button.calendar-day-popover__item:hover {
   text-decoration: line-through;
 }
 
-.calendar-event--partial {
-  border-color: var(--color-status-info-border);
-  background: var(--color-status-info-surface);
-}
-
+.calendar-event--planned,
 .calendar-event--holiday {
   border-color: var(--color-status-warning-border);
   background: var(--color-status-warning-surface);
+}
+
+.calendar-event--holiday {
   color: var(--color-status-warning-text);
 }
 
@@ -329,10 +326,14 @@ button.calendar-day-popover__item:hover {
   border-left-width: 3px;
 }
 
+.calendar-event--partial,
 .calendar-event--exception {
-  border-style: solid;
   border-color: var(--color-status-info-border);
   background: var(--color-status-info-surface);
+}
+
+.calendar-event--exception {
+  border-style: solid;
   color: var(--color-status-info-text);
 }
 
@@ -474,16 +475,13 @@ button.calendar-day-popover__item:hover {
   border-bottom: 0;
 }
 
-.agenda-card--planned {
+.agenda-card--planned,
+.agenda-card--holiday {
   background: var(--color-status-warning-surface);
 }
 
 .agenda-card--cancelled {
   background: var(--color-status-danger-surface);
-}
-
-.agenda-card--holiday {
-  background: var(--color-status-warning-surface);
 }
 
 .agenda-card__colors {

@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Icon } from "../components/Icon";
 import { FieldHelpButton, FieldHelpLabel } from "../components/FieldHelp";
 import { DateTimeFieldGroup } from "../components/DateTimeFieldGroup";
+import { DateRangeFieldGroup } from "../components/DateRangeFieldGroup";
 import {
   calculateContactStats,
   entriesForRange,
@@ -964,24 +965,23 @@ export function ContactPage({
                 <p>{contactSyncMessage(locale, "flow")}</p>
               </div>
             </div>
-            <div className="form-grid form-grid--two">
-              <label className="field">
-                <FieldHelpLabel fieldId="contactPattern.generationRange">{copy(locale, "common", "from")}</FieldHelpLabel>
-                <input data-testid="contact-generation-start" type="date" value={generationStart} onChange={(event) => {
-                  setGenerationStart(event.target.value);
-                  setPreviewRangeCustomized(true);
-                  invalidateHistoricalPreview();
-                }} />
-              </label>
-              <label className="field">
-                <FieldHelpLabel fieldId="contactPattern.generationRange">{copy(locale, "common", "to")}</FieldHelpLabel>
-                <input data-testid="contact-generation-end" type="date" value={generationEnd} onChange={(event) => {
-                  setGenerationEnd(event.target.value);
-                  setPreviewRangeCustomized(true);
-                  invalidateHistoricalPreview();
-                }} />
-              </label>
-            </div>
+            <DateRangeFieldGroup
+              testId="contact-generation-range"
+              groupLabel={copy(locale, "contactFlow", "previewPeriod")}
+              fromLabel={copy(locale, "common", "from")}
+              toLabel={copy(locale, "common", "to")}
+              helpId="contactPattern.generationRange"
+              fromInput={{ "data-testid": "contact-generation-start", value: generationStart, onChange: (event) => {
+                setGenerationStart(event.target.value);
+                setPreviewRangeCustomized(true);
+                invalidateHistoricalPreview();
+              } }}
+              toInput={{ "data-testid": "contact-generation-end", value: generationEnd, min: generationStart, onChange: (event) => {
+                setGenerationEnd(event.target.value);
+                setPreviewRangeCustomized(true);
+                invalidateHistoricalPreview();
+              } }}
+            />
             <div className="contact-generation-preview" data-testid="contact-generation-preview">
               <div className="contact-generation-preview__summary">
                 <div className="field-label-row">

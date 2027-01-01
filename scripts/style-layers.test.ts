@@ -43,6 +43,16 @@ test("does not use filled-action background tokens for foreground text", async (
   }
 });
 
+test("documents the shared frontend design rules", async () => {
+  const design = await readFile(new URL("../DESIGN.md", import.meta.url), "utf8");
+  for (const heading of ["# Frontend Design Rules", "## Source Of Truth", "## Structure", "## Forms", "## Responsive And Accessible"]) {
+    assert.ok(design.includes(`${heading}\n`), `DESIGN.md is missing ${heading}`);
+  }
+  assert.match(design, /src\/styles\/tokens\.css/);
+  assert.match(design, /DateTimeFieldGroup/);
+  assert.match(design, /read-only mode/);
+});
+
 test("enforces source and delivered-style reduction rather than line-count changes", () => {
   const metrics = { files: 1, lines: 1, bytes: 100, declarations: 10, rules: 2 };
   const build = { bytes: 80, gzipBytes: 50 };

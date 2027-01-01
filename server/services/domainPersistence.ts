@@ -3,6 +3,7 @@ import type { RequestUser } from "../auth.js";
 import { effectiveCareDataScope, type CareDataScope } from "./careDataScopes.js";
 import type { DatabaseExecutor } from "../db/runtime.js";
 import type { ApiAppSettings } from "../../shared/api.js";
+import { isValidDateKey, occupiedDateRangeForTimedRange } from "../../shared/temporal.js";
 import { normalizeSettingsValues, settingsDefaults } from "./settingsContract.js";
 
 type AuditAction = "created" | "updated" | "deleted" | "post_close_change";
@@ -107,7 +108,51 @@ export async function markDomainClosedMonthsChanged(
   endDate: string,
   timestamp = new Date().toISOString()
 ): Promise<void> {
-  for (const monthKey of monthKeysForRange(startDate, endDate)) {
+  await markDomainClosedMonthsChangedForRanges(
+    database,
+    userEmail,
+    entityType,
+    entityId,
+    [{ startDate, endDate }],
+    timestamp
+  );
+}
+
+function closingDateRange(start: string, end: string): { startDate: string; endDate: string } | null {
+  const asCivilTime = (value: string) => value.length === 10
+    ? `${value}T00:00`
+    : value.replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T");
+  const occupied = occupiedDateRangeForTimedRange(asCivilTime(start), asCivilTime(end));
+  if (occupied) return occupied;
+  // Older API input can contain parseable dates outside the civil-time format.
+  const dates = [start.slice(0, 10), end.slice(0, 10)].filter(isValidDateKey).sort();
+  return dates[0] ? { startDate: dates[0], endDate: dates[1] ?? dates[0] } : null;
+}
+
+export async function markDomainClosedMonthsChangedForTimedRanges(
+  database: DatabaseExecutor,
+  userEmail: string,
+  entryId: string,
+  ranges: Array<readonly [start: string, end: string]>,
+  timestamp: string
+): Promise<void> {
+  const occupied = ranges.flatMap(([start, end]) => {
+    const range = closingDateRange(start, end);
+    return range ? [range] : [];
+  });
+  await markDomainClosedMonthsChangedForRanges(database, userEmail, "care_entry", entryId, occupied, timestamp);
+}
+
+async function markDomainClosedMonthsChangedForRanges(
+  database: DatabaseExecutor,
+  userEmail: string,
+  entityType: string,
+  entityId: string,
+  ranges: Array<{ startDate: string; endDate: string }>,
+  timestamp = new Date().toISOString()
+): Promise<void> {
+  const monthKeys = new Set(ranges.flatMap((range) => monthKeysForRange(range.startDate, range.endDate)));
+  for (const monthKey of monthKeys) {
     const result = await database.updateTable("monthly_closings")
       .set({ changed_after_close_at: timestamp, updated_by: userEmail, updated_at: timestamp })
       .where("month_key", "=", monthKey)

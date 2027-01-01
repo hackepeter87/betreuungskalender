@@ -41,7 +41,7 @@ const de = {
   },
   mobileExport: { notice: "Auf iPhone und iPad öffnet Safari Dateien je nach Format zunächst in einer Vorschau. Nutze anschließend „Teilen“ und „In Dateien sichern“." },
   dashboard: {
-    context: "Monatsübersicht", closeMonth: "Monat abschließen", monthClosed: "Monat abgeschlossen", createEntry: "Eintrag erfassen", setupTitle: "Richte deinen Betreuungskalender ein", setupDescription: "Lege mindestens ein Kind oder Kürzel an. Danach kannst du den ersten Betreuungseintrag erfassen.", addChild: "Kind anlegen", metrics: "Monatskennzahlen", mobileMetrics: "Wichtigste Monatskennzahlen", careDays: "Betreuungstage", actualDays: "tatsächliche Kalendertage", overnights: "Übernachtungen", selectedMonth: "im gewählten Monat", weekends: "Wochenenden", documentedCare: "mit dokumentierter Betreuung", completeness: "Vollständigkeit", checkedEntries: "{count} Einträge geprüft", dataQuality: "Datenqualität", monthHints: "Hinweise im gewählten Monat", noOpenHints: "keine offenen Hinweise", additionalCare: "Zusatzbetreuung", completedDates: "durchgeführte Termine", openDates: "Offene Termine", plannedDates: "geplante Soll-Termine", openHints: "offene Hinweise", noHints: "keine Hinweise", calendar: "Kalender", calendarDescription: "Einträge, externe Kalender und Nichtverfügbarkeiten im gewählten Monat.", largeView: "Große Ansicht", planned: "geplant", cancelled: "ausgefallen", externalCalendar: "Externer Kalender", unavailability: "Nichtverfügbarkeit", perChild: "Je Kind", actualCare: "Tatsächliche Betreuung", days: "Tage", nights: "Nächte", noChildren: "Lege ein Kind oder Kürzel an, damit Auswertungen je Kind möglich sind.", qualityFor: "Hinweise für {month}", incompleteEntries: "Unvollständige Einträge", cancellationsWithoutReason: "Ausfälle ohne Notiz / Grund", tripsWithoutPurpose: "Fahrten ohne Zweck", costsWithoutCategory: "Kosten ohne Kategorie", overduePlanned: "Vergangene Termine noch geplant", upcoming: "Nächste Einträge", upcomingDescription: "Geplant und bevorstehend", noUpcoming: "Noch keine bevorstehenden Einträge. Erfasse einen Termin oder lege eine Umgangsregel an.", backupUpToDate: "Backup aktuell", backupNeeded: "Backup erforderlich", backupUnavailable: "Backup-Status nicht verfügbar", latestBackup: "Letzte JSON-Sicherung: {date}.", backupDaysAgo: "Letzte Sicherung vor {days} Tagen.", noBackup: "Noch keine JSON-Sicherung dokumentiert.", backupUnavailableDescription: "Der dokumentierte Sicherungszeitpunkt ist ungültig. Prüfe den Export- und Importbereich.", openBackup: "Export & Import öffnen", closureOn: "Monatsabschluss vom {date}", closureSummary: "{entries} Einträge, {days} Betreuungstage und {overnights} Übernachtungen wurden zusammengefasst.", changedOn: " Nachträgliche Änderung am {date}.", closeTitle: "Monat {month} abschließen", closureTitle: "Monatsabschluss {month}", closedInfo: "Der Monat wurde am {date} abgeschlossen. Änderungen bleiben nach einem Warnhinweis möglich und werden protokolliert.", warningsBeforeClose: "Hinweise vor dem Abschluss", noValidationHints: "Die Plausibilitätsprüfung enthält keine offenen Hinweise.", closureDescription: "Der Abschluss speichert diese Monatszusammenfassung. Spätere Änderungen sind nur nach einem ausdrücklichen Warnhinweis möglich.", confirmed: "Ich habe die Hinweise und die Monatszusammenfassung geprüft.", finalClose: "Monat verbindlich abschließen", entries: "Einträge", completed: "Durchgeführt", plannedTitle: "Geplant", cancelledTitle: "Ausgefallen"
+    context: "Monatsübersicht", closeMonth: "Monat abschließen", monthClosed: "Monat abgeschlossen", createEntry: "Eintrag erfassen", setupTitle: "Richte deinen Betreuungskalender ein", setupDescription: "Lege mindestens ein Kind oder Kürzel an. Danach kannst du den ersten Betreuungseintrag erfassen.", addChild: "Kind anlegen", metrics: "Monatskennzahlen", mobileMetrics: "Wichtigste Monatskennzahlen", careDays: "Betreuungstage", actualDays: "tatsächliche Kalendertage", overnights: "Übernachtungen", selectedMonth: "im gewählten Monat", weekends: "Wochenenden", documentedCare: "mit dokumentierter Betreuung", completeness: "Vollständigkeit", checkedEntries: "{count} Einträge geprüft", dataQuality: "Datenqualität", monthHints: "Hinweise im gewählten Monat", noOpenHints: "keine offenen Hinweise", additionalCare: "Zusatzbetreuung", completedDates: "durchgeführte Termine", openDates: "Offene Termine", plannedDates: "geplante Soll-Termine", openHints: "offene Hinweise", noHints: "keine Hinweise", calendar: "Kalender", openCalendar: "Kalender öffnen", planned: "geplant", cancelled: "ausgefallen", externalCalendar: "Externer Kalender", unavailability: "Nichtverfügbarkeit", perChild: "Je Kind", actualCare: "Tatsächliche Betreuung", days: "Tage", nights: "Nächte", noChildren: "Lege ein Kind oder Kürzel an, damit Auswertungen je Kind möglich sind.", qualityFor: "Hinweise für {month}", incompleteEntries: "Unvollständige Einträge", cancellationsWithoutReason: "Ausfälle ohne Notiz / Grund", tripsWithoutPurpose: "Fahrten ohne Zweck", costsWithoutCategory: "Kosten ohne Kategorie", overduePlanned: "Vergangene Termine noch geplant", upcoming: "Nächste Einträge", upcomingDescription: "Geplant und bevorstehend", noUpcoming: "Noch keine bevorstehenden Einträge. Erfasse einen Termin oder lege eine Umgangsregel an.", backupUpToDate: "Backup aktuell", backupNeeded: "Backup erforderlich", backupUnavailable: "Backup-Status nicht verfügbar", latestBackup: "Letzte JSON-Sicherung: {date}.", backupDaysAgo: "Letzte Sicherung vor {days} Tagen.", noBackup: "Noch keine JSON-Sicherung dokumentiert.", backupUnavailableDescription: "Der dokumentierte Sicherungszeitpunkt ist ungültig. Prüfe den Export- und Importbereich.", openBackup: "Export & Import öffnen", closureOn: "Monatsabschluss vom {date}", closureSummary: "{entries} Einträge, {days} Betreuungstage und {overnights} Übernachtungen wurden zusammengefasst.", changedOn: " Nachträgliche Änderung am {date}.", closeTitle: "Monat {month} abschließen", closureTitle: "Monatsabschluss {month}", closedInfo: "Der Monat wurde am {date} abgeschlossen. Änderungen bleiben nach einem Warnhinweis möglich und werden protokolliert.", warningsBeforeClose: "Hinweise vor dem Abschluss", noValidationHints: "Die Plausibilitätsprüfung enthält keine offenen Hinweise.", closureDescription: "Der Abschluss speichert diese Monatszusammenfassung. Spätere Änderungen sind nur nach einem ausdrücklichen Warnhinweis möglich.", confirmed: "Ich habe die Hinweise und die Monatszusammenfassung geprüft.", finalClose: "Monat verbindlich abschließen", entries: "Einträge", completed: "Durchgeführt", plannedTitle: "Geplant", cancelledTitle: "Ausgefallen"
   },
   analytics: { context: "Zeitraumauswertung", title: "Auswertung", csvPeriod: "CSV Zeitraum", creatingPdf: "PDF wird erstellt …", pdfReport: "PDF Bericht", emptyTitle: "Noch keine auswertbaren Einträge", emptyDescription: "Sobald Betreuungseinträge gespeichert sind, erscheinen hier Zeiten, Nächte, Fahrten und Kosten.", careDays: "Betreuungstage", careHours: "Betreuungsstunden", unresolvedCareHours: "Ungeklärte Überschneidung", overnights: "Übernachtungen", additionalCare: "Zusatzbetreuung", tripKm: "Fahrtkilometer", costs: "Kosten", byChild: "Auswertung je Kind und gemeinsam", byChildDescription: "Kosten und Fahrten gemeinsamer Einträge werden in den Kinderzeilen anteilig verteilt.", analysis: "Auswertung", days: "Tage", nights: "Nächte", weekends: "Wochenenden", weekdayNights: "Wochentagsnächte", additional: "Zusätzlich", holidayDays: "Ferientage", dayQuote: "Quote Tage", nightQuote: "Quote Nächte", kilometres: "Kilometer", travelCosts: "Fahrtkosten", combined: "Gemeinsam", plannedActual: "Soll-Ist und Zusatzbetreuung", plannedActualDescription: "Geplante Umgangstermine im Zeitraum", plannedDates: "Geplante Soll-Termine", pending: "Noch offen", completed: "Durchgeführt", cancelledDuty: "Dienstlich ausgefallen", cancelledOther: "Sonstig ausgefallen", externallyBlocked: "Extern verhindert", overlaps: "Überschneidungen", trips: "Fahrten", rate: "Kilometersatz: {rate} EUR/km", drivenKm: "Gefahrene Kilometer", calculatedTravelCost: "Rechnerische Fahrtkosten", reimbursements: "Dokumentierte Erstattungen", costsByCategory: "Kosten nach Kategorie", completedEntries: "Durchgeführte Betreuungseinträge", total: "Gesamt", holidayAllocation: "Ferienaufteilung", holidayDescription: "Ferienanteile werden aus Betreuungseinträgen innerhalb erfasster Ferienzeiträume berechnet.", fatherDays: "Beim Vater", motherDays: "Bei der Mutter", fatherQuote: "Vaterquote", dutyUnavailability: "Dienstliche Nichtverfügbarkeiten", neutralTitle: "Sachliche Auswertung", neutralDescription: "Quoten beziehen sich auf alle Kalendertage beziehungsweise Nächte des gewählten Zeitraums. Die Auswertung stellt keine rechtliche Bewertung dar." },
   agenda: {
@@ -216,6 +216,7 @@ const de = {
     previousStep: "Zurück",
     nextStep: "Weiter",
     firstEvent: "Erster Betreuungstermin",
+    previewPeriod: "Vorschauzeitraum",
     startDate: "Beginnt am",
     startTime: "Uhrzeit",
     endDate: "Endet am",
@@ -268,6 +269,14 @@ const de = {
     more: "+{count} weitere",
     weekNumber: "KW",
     dayOverview: "Einträge am {date}",
+    dayEntryCount: "Einträge: {count}",
+    shortCancelled: "Ausfall",
+    shortAdditional: "Zusatz",
+    shortBothChildren: "Beide",
+    shortBlocked: "Verh.",
+    shortDuty: "Dienst",
+    shortAway: "Abw.",
+    shortExternal: "Extern",
     careItems: "Betreuung",
     holidayItems: "Ferien",
     unavailableItems: "Nichtverfügbarkeit",
@@ -277,7 +286,8 @@ const de = {
     ruleRegular: "Regeltermin",
     ruleChanged: "Geänderter Regeltermin",
     ruleCancelled: "Abgesagter Regeltermin",
-    holidayOverlap: "Regeltermin im Ferienzeitraum"
+    holidayOverlap: "Regeltermin im Ferienzeitraum",
+    dayEmpty: "Keine Termine an diesem Tag."
   },
   monthToolbar: {
     label: "Monatsauswahl",
@@ -704,8 +714,7 @@ const en = {
     "openHints": "open notes",
     "noHints": "no notes",
     "calendar": "Calendar",
-    "calendarDescription": "Entries, external calendars, and unavailability in the selected month.",
-    "largeView": "Large view",
+    "openCalendar": "Open calendar",
     "planned": "planned",
     "cancelled": "cancelled",
     "externalCalendar": "External calendar",
@@ -975,6 +984,7 @@ const en = {
     "previousStep": "Back",
     "nextStep": "Next",
     "firstEvent": "First care event",
+    "previewPeriod": "Preview period",
     "startDate": "Starts on",
     "startTime": "Time",
     "endDate": "Ends on",
@@ -1035,6 +1045,14 @@ const en = {
     "more": "+{count} more",
     "weekNumber": "Wk",
     "dayOverview": "Entries on {date}",
+    "dayEntryCount": "Entries: {count}",
+    "shortCancelled": "Off",
+    "shortAdditional": "Extra",
+    "shortBothChildren": "All",
+    "shortBlocked": "Block",
+    "shortDuty": "Duty",
+    "shortAway": "Away",
+    "shortExternal": "Ext.",
     "careItems": "Care",
     "holidayItems": "Holidays",
     "unavailableItems": "Unavailability",
@@ -1044,7 +1062,8 @@ const en = {
     "ruleRegular": "Regular rule date",
     "ruleChanged": "Changed rule date",
     "ruleCancelled": "Cancelled rule date",
-    "holidayOverlap": "Rule date inside holiday period"
+    "holidayOverlap": "Rule date inside holiday period",
+    "dayEmpty": "No events on this day."
   },
   "monthToolbar": {
     "label": "Month selection",
