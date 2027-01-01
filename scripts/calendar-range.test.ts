@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { agendaDateKeys, agendaDayPhase } from "../src/lib/agenda";
 import { calendarGridRange, filterCalendarOverlayEvents, isoWeekNumber } from "../src/lib/calendar";
+import { getCalendarDays } from "../src/lib/date";
 import type { ExternalCalendarEvent, ExternalCalendarSource } from "../src/types";
 
 test("calendar grid range covers all six visible weeks", () => {
@@ -9,6 +10,20 @@ test("calendar grid range covers all six visible weeks", () => {
     startDate: "2026-07-27",
     endDate: "2026-09-06"
   });
+});
+
+test("compact calendar ranges trim only complete trailing weeks", () => {
+  assert.equal(getCalendarDays("2026-08").length, 42);
+
+  const february = getCalendarDays("2021-02", { compactWeeks: true });
+  assert.equal(february.length, 28);
+
+  const september = getCalendarDays("2026-09", { compactWeeks: true });
+  assert.equal(september.length, 35);
+  assert.equal(september.at(-1)?.dateKey, "2026-10-04");
+
+  const august = getCalendarDays("2026-08", { compactWeeks: true });
+  assert.equal(august.length, 42);
 });
 
 test("ISO calendar weeks use Monday-based week years", () => {

@@ -52,6 +52,125 @@ test.beforeEach(async ({ request }) => {
   await resetApp(request);
 });
 
+test("trims the compact dashboard calendar without hiding mobile day details", async ({
+  page,
+  request
+}) => {
+  await page.clock.setFixedTime(new Date("2026-09-02T10:00:00.000Z"));
+
+  const childResponse = await request.post("/api/children", {
+    data: {
+      name: "Raster Testkind",
+      birthMonth: 4,
+      birthYear: 2018,
+      color: "#0f8b83"
+    }
+  });
+  expect(childResponse.ok(), await childResponse.text()).toBeTruthy();
+  const child = await childResponse.json() as { id: string };
+
+  const partiesResponse = await request.get("/api/care-parties");
+  expect(partiesResponse.ok(), await partiesResponse.text()).toBeTruthy();
+  const parties = await partiesResponse.json() as Array<{ id: string; name: string }>;
+  const party = parties.find((candidate) => candidate.name === "Hauptbetreuung");
+  expect(party).toBeTruthy();
+
+  const entryDefaults = {
+    status: "completed",
+    careScope: "full_day",
+    overnight: false,
+    schoolHandover: false,
+    holiday: false,
+    weekend: false,
+    additionalCare: false,
+    location: "other",
+    customLocation: "Fiktiver Ort",
+    hasEvidence: false,
+    trips: [],
+    costs: [],
+    childIds: [child.id],
+    responsiblePartyId: party!.id
+  };
+  for (const [startTime, endTime] of [["08:00", "09:00"], ["14:00", "15:00"]]) {
+    const response = await request.post("/api/care-entries", {
+      data: {
+        ...entryDefaults,
+        startDateTime: `2026-09-03T${startTime}:00+02:00`,
+        endDateTime: `2026-09-03T${endTime}:00+02:00`
+      }
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openApp(page);
+
+  for (const width of [320, 390]) {
+    if (width !== 320) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.reload();
+      await expect(page.getByTestId("app-loading")).toBeHidden();
+    }
+
+    const planning = page.getByTestId("dashboard-planning");
+    const calendar = planning.locator(":scope > .calendar-panel");
+    const compact = calendar.locator(".calendar-wrap--compact");
+    await expect(compact).toBeVisible();
+
+    const monthPicker = page.getByTestId("month-picker");
+    await monthPicker.fill("2026-08");
+    await expect(compact.locator(".calendar-day")).toHaveCount(42);
+    await monthPicker.fill("2026-09");
+    await expect(compact.locator(".calendar-day")).toHaveCount(35);
+
+    const dayButtons = compact.locator(".calendar-day__number");
+    await expect(dayButtons).toHaveCount(35);
+    const dayMetrics = await compact.locator(".calendar-day").evaluateAll((days) => {
+      const panel = days[0]?.closest(".calendar-panel")?.getBoundingClientRect();
+      return {
+        panel: panel ? { left: panel.left, right: panel.right } : null,
+        days: days.map((day) => {
+          const button = day.querySelector<HTMLElement>(":scope > .calendar-day__number");
+          const box = button?.getBoundingClientRect();
+          return {
+            buttonCount: day.querySelectorAll(":scope > .calendar-day__number").length,
+            height: box?.height ?? 0,
+            left: box?.left ?? 0,
+            right: box?.right ?? 0
+          };
+        })
+      };
+    });
+    expect(dayMetrics.panel).not.toBeNull();
+    expect(dayMetrics.days).toHaveLength(35);
+    for (const day of dayMetrics.days) {
+      expect(day.buttonCount).toBe(1);
+      expect(day.height).toBeGreaterThanOrEqual(44);
+      expect(day.height).toBeLessThanOrEqual(50);
+      expect(day.left).toBeGreaterThanOrEqual(dayMetrics.panel!.left - 1);
+      expect(day.right).toBeLessThanOrEqual(dayMetrics.panel!.right + 1);
+    }
+
+    const activeDay = page.getByTestId("calendar-day-2026-09-03");
+    await expect(activeDay).toHaveAttribute("data-has-entries");
+    await expect(activeDay).toHaveAttribute("aria-label", /Einträge: 2/);
+    await expect(compact.locator(".calendar-day__entries .calendar-event")).toHaveCount(0);
+
+    await activeDay.click();
+    const dialog = page.locator(".calendar-day-popover");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("role", "dialog");
+    const detailButtons = dialog.locator(".calendar-day-popover__body section").first().locator("button.calendar-day-popover__item");
+    await expect(detailButtons).toHaveCount(2);
+    await expect(detailButtons.nth(0)).toContainText("Raster Testkind");
+    await expect(detailButtons.nth(1)).toContainText("Raster Testkind");
+    await dialog.locator(".calendar-day-popover__header .icon-button").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(activeDay).toBeFocused();
+    await expectNoDocumentHorizontalOverflow(page);
+  }
+});
+
 for (const viewport of [
   { width: 320, height: 800 },
   { width: 390, height: 844 }

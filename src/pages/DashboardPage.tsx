@@ -226,7 +226,7 @@ export function DashboardPage({
             allowCreate={canCreateAppointments && canWrite}
             compact={isMobile}
           />
-          <div className="calendar-legend">
+          {!isMobile ? <div className="calendar-legend">
             {data.children.map((child) => (
               <span key={child.id}><span className="child-dot" style={{ backgroundColor: child.color }} />{child.name}</span>
             ))}
@@ -235,7 +235,7 @@ export function DashboardPage({
             <span><span className="legend-line legend-line--cancelled" />{copy(locale, "dashboard", "cancelled")}</span>
             <span><span className="legend-line legend-line--external" />{copy(locale, "dashboard", "externalCalendar")}</span>
             <span><span className="legend-line legend-line--unavailable" />{copy(locale, "dashboard", "unavailability")}</span>
-          </div>
+          </div> : null}
         </section>
 
         <section className="panel dashboard-upcoming-panel">

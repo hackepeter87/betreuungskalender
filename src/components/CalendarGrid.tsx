@@ -49,7 +49,7 @@ export function CalendarGrid({
   const dayTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeDay = useCallback(() => setOpenDay(null), []);
   const dayDialogRef = useDialogFocus<HTMLElement>(closeDay, Boolean(openDay), dayTriggerRef);
-  const calendarDays = useMemo(() => getCalendarDays(monthKey), [monthKey]);
+  const calendarDays = useMemo(() => getCalendarDays(monthKey, { compactWeeks: compact }), [compact, monthKey]);
   const visibleDateRange = useMemo(() => ({
     clipStart: calendarDays[0]?.dateKey ?? `${monthKey}-01`,
     clipEnd: calendarDays.at(-1)?.dateKey ?? `${monthKey}-01`,
@@ -113,12 +113,55 @@ export function CalendarGrid({
         {copyList(locale, "calendar", "weekdays").map((label) => <div key={label}>{label}</div>)}
       </div>
       <div className="calendar-grid">
-        {calendarDays.map((day) => {
+        {calendarDays.map((day, index) => {
           const dayEntries = entriesByDate.get(day.dateKey) ?? [];
           const dayUnavailable = unavailableByDate.get(day.dateKey) ?? [];
           const dayExternal = externalByDate.get(day.dateKey) ?? [];
           const dayHolidays = holidaysByDate.get(day.dateKey) ?? [];
           const visibleCount = dayEntries.length + dayUnavailable.length + dayExternal.length + dayHolidays.length;
+          const weekNumber = index % 7 === 0 ? (
+            <div className="calendar-week-number" aria-label={`${copy(locale, "calendar", "weekNumber")} ${isoWeekNumber(day.dateKey)}`}>
+              {isoWeekNumber(day.dateKey)}
+            </div>
+          ) : null;
+          const dayClassName = [
+            "calendar-day",
+            day.inMonth ? "" : "calendar-day--muted",
+            day.isToday ? "calendar-day--today" : "",
+            day.isWeekend ? "calendar-day--weekend" : ""
+          ].filter(Boolean).join(" ");
+          const countLabel = compact ? `, ${copy(locale, "calendar", "dayEntryCount", { count: visibleCount })}` : "";
+          const dayButton = (
+            <button
+              className="calendar-day__number"
+              type="button"
+              data-testid={`calendar-day-${day.dateKey}`}
+              data-has-entries={compact && visibleCount > 0 ? "" : undefined}
+              onClick={(event) => {
+                if (dayOpensDetails) {
+                  dayTriggerRef.current = event.currentTarget;
+                  setOpenDay({ dateKey: day.dateKey, anchor: event.currentTarget.getBoundingClientRect() });
+                } else {
+                  onSelectDate(day.dateKey);
+                }
+              }}
+              aria-current={compact && day.isToday ? "date" : undefined}
+              aria-haspopup={dayOpensDetails ? "dialog" : undefined}
+              aria-label={dayOpensDetails
+                ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}${countLabel}`
+                : `${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
+            >
+              {day.day}
+            </button>
+          );
+          if (compact) {
+            return (
+              <Fragment key={day.dateKey}>
+                {weekNumber}
+                <div className={dayClassName}>{dayButton}</div>
+              </Fragment>
+            );
+          }
           const maxRenderedEvents = 3;
           const renderedExternal = dayExternal.slice(0, 1);
           const renderedHolidays = dayHolidays.slice(0, 1);
@@ -135,38 +178,9 @@ export function CalendarGrid({
             renderedEntries.length;
           return (
             <Fragment key={day.dateKey}>
-            {calendarDays.indexOf(day) % 7 === 0 ? (
-              <div className="calendar-week-number" aria-label={`${copy(locale, "calendar", "weekNumber")} ${isoWeekNumber(day.dateKey)}`}>
-                {isoWeekNumber(day.dateKey)}
-              </div>
-            ) : null}
-            <div
-              className={[
-                "calendar-day",
-                day.inMonth ? "" : "calendar-day--muted",
-                day.isToday ? "calendar-day--today" : "",
-                day.isWeekend ? "calendar-day--weekend" : ""
-              ].filter(Boolean).join(" ")}
-            >
-              <button
-                className="calendar-day__number"
-                type="button"
-                data-testid={`calendar-day-${day.dateKey}`}
-                onClick={(event) => {
-                  if (dayOpensDetails) {
-                    dayTriggerRef.current = event.currentTarget;
-                    setOpenDay({ dateKey: day.dateKey, anchor: event.currentTarget.getBoundingClientRect() });
-                  } else {
-                    onSelectDate(day.dateKey);
-                  }
-                }}
-                aria-haspopup={dayOpensDetails ? "dialog" : undefined}
-                aria-label={dayOpensDetails
-                  ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}`
-                  : `${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
-              >
-                {day.day}
-              </button>
+            {weekNumber}
+            <div className={dayClassName}>
+              {dayButton}
               <div className="calendar-day__entries">
                 {renderedExternal.map((event) => (
                   <span className="calendar-event calendar-event--external" key={`external-${event.id}`} title={`${event.sourceName}: ${event.title}`} style={{ borderColor: event.sourceColor }} data-testid={`external-calendar-event-${event.id}`}>

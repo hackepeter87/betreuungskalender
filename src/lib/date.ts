@@ -130,7 +130,7 @@ export function rangesOverlap(
   return firstStart <= secondEnd && firstEnd >= secondStart;
 }
 
-export function getCalendarDays(monthKey: string): Array<{
+export function getCalendarDays(monthKey: string, { compactWeeks = false } = {}): Array<{
   dateKey: string;
   day: number;
   inMonth: boolean;
@@ -142,8 +142,10 @@ export function getCalendarDays(monthKey: string): Array<{
   const gridStart = new Date(first);
   gridStart.setDate(first.getDate() - mondayOffset);
   const todayKey = toDateKey(new Date());
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12).getDate();
+  const length = compactWeeks ? Math.ceil((mondayOffset + daysInMonth) / 7) * 7 : 42;
 
-  return Array.from({ length: 42 }, (_, index) => {
+  return Array.from({ length }, (_, index) => {
     const date = new Date(gridStart);
     date.setDate(gridStart.getDate() + index);
     const dateKey = toDateKey(date);
