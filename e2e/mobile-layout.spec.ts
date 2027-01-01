@@ -91,10 +91,11 @@ test("trims the compact dashboard calendar without hiding mobile day details", a
     childIds: [child.id],
     responsiblePartyId: party!.id
   };
-  for (const [startTime, endTime] of [["08:00", "09:00"], ["14:00", "15:00"]]) {
+  for (const [startTime, endTime] of [["08:00", "09:00"], ["11:00", "12:00"], ["14:00", "15:00"]]) {
     const response = await request.post("/api/care-entries", {
       data: {
         ...entryDefaults,
+        additionalCare: startTime === "11:00",
         startDateTime: `2026-09-03T${startTime}:00+02:00`,
         endDateTime: `2026-09-03T${endTime}:00+02:00`
       }
@@ -146,24 +147,38 @@ test("trims the compact dashboard calendar without hiding mobile day details", a
     for (const day of dayMetrics.days) {
       expect(day.buttonCount).toBe(1);
       expect(day.height).toBeGreaterThanOrEqual(44);
-      expect(day.height).toBeLessThanOrEqual(50);
+      expect(day.height).toBeLessThanOrEqual(56);
+      expect(day.height).toBe(dayMetrics.days[0].height);
       expect(day.left).toBeGreaterThanOrEqual(dayMetrics.panel!.left - 1);
       expect(day.right).toBeLessThanOrEqual(dayMetrics.panel!.right + 1);
     }
 
     const activeDay = page.getByTestId("calendar-day-2026-09-03");
-    await expect(activeDay).toHaveAttribute("data-has-entries");
-    await expect(activeDay).toHaveAttribute("aria-label", /Einträge: 2/);
-    await expect(compact.locator(".calendar-day__entries .calendar-event")).toHaveCount(0);
+    await expect(activeDay).toHaveAttribute("aria-label", /Einträge: 3/);
+    const compactEvents = activeDay.locator(":scope > .calendar-event");
+    await expect(compactEvents).toHaveCount(2);
+    await expect(activeDay.getByText("Raster", { exact: true })).toBeVisible();
+    await expect(activeDay.getByText("Zusatz", { exact: true })).toBeVisible();
+    await expect(activeDay.getByText("+1", { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const event of await compactEvents.all()) {
+      const { label, available, needed } = await event.evaluate((element) => ({
+        label: element.textContent,
+        available: element.clientWidth,
+        needed: element.scrollWidth
+      }));
+      expect(needed, `${label} at ${width}px`).toBeLessThanOrEqual(available);
+    }
 
     await activeDay.click();
     const dialog = page.locator(".calendar-day-popover");
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute("role", "dialog");
     const detailButtons = dialog.locator(".calendar-day-popover__body section").first().locator("button.calendar-day-popover__item");
-    await expect(detailButtons).toHaveCount(2);
-    await expect(detailButtons.nth(0)).toContainText("Raster Testkind");
-    await expect(detailButtons.nth(1)).toContainText("Raster Testkind");
+    await expect(detailButtons).toHaveCount(3);
+    for (const detailButton of await detailButtons.all()) {
+      await expect(detailButton).toContainText("Raster Testkind");
+    }
     await dialog.locator(".calendar-day-popover__header .icon-button").click();
     await expect(dialog).toHaveCount(0);
     await expect(activeDay).toBeFocused();

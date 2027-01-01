@@ -17,6 +17,12 @@ interface OpenDay {
   anchor: DOMRect;
 }
 
+function shortChildName(name: string) {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  const initial = rest.at(-1);
+  return first && initial?.length === 1 ? `${first[0]}. ${initial}` : first;
+}
+
 export function CalendarGrid({
   monthKey,
   entries,
@@ -130,13 +136,33 @@ export function CalendarGrid({
             day.isToday ? "calendar-day--today" : "",
             day.isWeekend ? "calendar-day--weekend" : ""
           ].filter(Boolean).join(" ");
-          const countLabel = compact ? `, ${copy(locale, "calendar", "dayEntryCount", { count: visibleCount })}` : "";
+          const previews = compact ? [
+            ...dayEntries.slice(0, 2).map((entry) => ({
+              id: entry.id,
+              variant: entry.status,
+              label: entry.status === "cancelled" ? copy(locale, "calendar", "shortCancelled")
+                : entry.additionalCare ? copy(locale, "calendar", "shortAdditional")
+                  : entry.childIds.length > 1 ? copy(locale, "calendar", "shortBothChildren")
+                    : shortChildName(childMap.get(entry.childIds[0] ?? "")?.name ?? "") || copy(locale, "calendar", "entry")
+            })),
+            ...dayHolidays.slice(0, 2).map(({ id }) => ({ id, variant: "holiday", label: copy(locale, "calendar", "holidayItems") })),
+            ...dayUnavailable.slice(0, 2).map(({ id, scope, dutyRelated }) => ({
+              id,
+              variant: "unavailable",
+              label: copy(locale, "calendar", catalogKey("calendar", scope === "external_contact_block" ? "shortBlocked" : dutyRelated ? "shortDuty" : "shortAway"))
+            })),
+            ...dayExternal.slice(0, 2).map(({ id }) => ({ id, variant: "external", label: copy(locale, "calendar", "shortExternal") }))
+          ].slice(0, 2) : [];
+          const hiddenCount = visibleCount - previews.length;
+          const previewLabel = compact ? [
+            copy(locale, "calendar", "dayEntryCount", { count: visibleCount }),
+            ...previews.map(({ label }) => label)
+          ].join(", ") : "";
           const dayButton = (
             <button
               className="calendar-day__number"
               type="button"
               data-testid={`calendar-day-${day.dateKey}`}
-              data-has-entries={compact && visibleCount > 0 ? "" : undefined}
               onClick={(event) => {
                 if (dayOpensDetails) {
                   dayTriggerRef.current = event.currentTarget;
@@ -148,10 +174,18 @@ export function CalendarGrid({
               aria-current={compact && day.isToday ? "date" : undefined}
               aria-haspopup={dayOpensDetails ? "dialog" : undefined}
               aria-label={dayOpensDetails
-                ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}${countLabel}`
+                ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}${compact ? `, ${previewLabel}` : ""}`
                 : `${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
             >
-              {day.day}
+              {compact ? <>
+                <span className="calendar-day__preview-heading">
+                  {day.day}
+                  {hiddenCount > 0 && <small aria-hidden="true">{hiddenCount > 99 ? "99+" : `+${hiddenCount}`}</small>}
+                </span>
+                {previews.map(({ id, variant, label }) => (
+                  <span className={`calendar-event calendar-event--${variant}`} key={`${variant}-${id}`}>{label}</span>
+                ))}
+              </> : day.day}
             </button>
           );
           if (compact) {
@@ -234,11 +268,11 @@ export function CalendarGrid({
                         ? childMap.get(firstChildId)?.name ?? copy(locale, "calendar", "entry")
                         : copy(locale, "calendar", "entry");
                   const shortEntryLabel = entry.status === "cancelled"
-                    ? locale === "en" ? "Cancelled" : "Ausfall"
+                    ? locale === "en" ? "Cancelled" : copy(locale, "calendar", "shortCancelled")
                     : entry.additionalCare
-                      ? locale === "en" ? "Extra" : "Zusatz"
+                      ? copy(locale, "calendar", "shortAdditional")
                     : entry.childIds.length > 1
-                      ? locale === "en" ? "All" : "Beide"
+                        ? copy(locale, "calendar", "shortBothChildren")
                       : entryLabel;
                   const ruleStateLabel = entry.status === "cancelled"
                     ? copy(locale, "calendar", "ruleCancelled")

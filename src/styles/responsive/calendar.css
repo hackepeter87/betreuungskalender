@@ -22,10 +22,6 @@
 
 @media (max-width: 767px) {
 
-  .page-header__actions .month-toolbar {
-    width: 100%;
-  }
-
   .calendar-quick-actions .button {
     min-height: 44px;
     padding-inline: 10px;
@@ -35,16 +31,23 @@
     display: flex;
   }
 
-  .calendar-event__label {
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .calendar-event__label,
+  .calendar-event__label[data-short-label]::after,
+  .calendar-wrap--compact .calendar-event {
     display: block;
-    min-width: 0;
     overflow: hidden;
-    font-size: 0.56rem;
-    line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .calendar-event__label,
+  .calendar-event__label[data-short-label]::after {
+    font-size: 0.56rem;
+    line-height: 1.15;
+  }
+
+  .calendar-event__label {
+    min-width: 0;
   }
 
   .calendar-event__label[data-short-label] {
@@ -52,13 +55,7 @@
   }
 
   .calendar-event__label[data-short-label]::after {
-    display: block;
-    overflow: hidden;
-    font-size: 0.56rem;
-    line-height: 1.15;
     content: attr(data-short-label);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .agenda-card__topline {
@@ -81,11 +78,6 @@
     padding-inline: 6px;
   }
 
-  .calendar-panel {
-    overflow: hidden;
-    -webkit-overflow-scrolling: touch;
-  }
-
   .calendar-wrap {
     max-width: 100%;
     min-width: 0;
@@ -106,25 +98,33 @@
   }
 
   .calendar-wrap--compact .calendar-day__number {
-    position: relative;
+    display: grid;
+    grid-template: 16px repeat(2, 15px) / minmax(0, 1fr);
     width: 100%;
-    height: 44px;
+    height: 52px;
+    gap: 1px;
+    padding: 2px 1px;
     border-radius: 4px;
   }
 
-  [data-has-entries]::after {
-    position: absolute;
-    inset: auto calc(50% - 2px) 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    content: "";
+  .calendar-day__preview-heading {
+    display: flex;
+    justify-content: space-between;
+    padding-inline: 3px;
+  }
+
+  .calendar-wrap--compact .calendar-event {
+    min-height: 0;
+    padding: 0;
+    font-size: 0.65rem;
+    line-height: 13px;
+    text-align: center;
+    text-decoration: none;
   }
 
   .calendar-wrap--compact .calendar-day--today::after {
-    inset: 11px calc(50% - 11px) auto;
-    width: auto;
-    height: 22px;
+    width: 17px;
+    height: 17px;
   }
 
   .calendar-day {
