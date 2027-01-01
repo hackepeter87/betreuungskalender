@@ -48,6 +48,12 @@ import {
 } from "./services/dataTransfer.js";
 import { createEdgeCaseDemoData } from "./services/demoFixtures.js";
 import {
+  deleteExternalCalendarSource,
+  ExternalCalendarError,
+  importExternalCalendar,
+  listExternalCalendarSources
+} from "./services/externalCalendars.js";
+import {
   claimCurrentScopedRecord,
   isCurrentRecordChangedError
 } from "./services/domainPersistence.js";
@@ -1296,8 +1302,27 @@ async function confirmationEmailDeliverySummary(runtime: PersistenceRuntime) {
 }
 
 async function recurringCareChangeSummary(runtime: PersistenceRuntime) {
+  const monthKey = "2026-07";
+  await runtime.query.insertInto("monthly_closings").values({
+    id: "recurring-parity-closing",
+    month_key: monthKey,
+    summary_json: "{}",
+    closed_by: "parity-test",
+    updated_by: "parity-test",
+    created_at: timestamp,
+    updated_at: timestamp,
+    deleted_at: null
+  }).execute();
+  const changedAt = async () => (await runtime.query.selectFrom("monthly_closings")
+    .select("changed_after_close_at").where("month_key", "=", monthKey)
+    .where("deleted_at", "is", null).executeTakeFirstOrThrow()).changed_after_close_at;
+  const resetMarker = async () => {
+    await runtime.query.updateTable("monthly_closings").set({ changed_after_close_at: null })
+      .where("month_key", "=", monthKey).execute();
+  };
   const summaries = [];
   for (const scope of ["occurrence", "series", "following"] as const) {
+    await resetMarker();
     const childId = `change-parity-child-${scope}`;
     const ruleId = `change-parity-rule-${scope}`;
     await runtime.query.insertInto("children").values({
@@ -1335,13 +1360,18 @@ async function recurringCareChangeSummary(runtime: PersistenceRuntime) {
       updatedAt: timestamp,
       database
     }));
-    await runtime.transaction((database) => syncContactRule(ruleId, {
+    const sync = () => runtime.transaction((database) => syncContactRule(ruleId, {
       database,
       userEmail: "parity-test",
       now: timestamp,
       startDate: "2026-07-03",
       endDate: "2026-07-31"
     }));
+    await sync();
+    assert.equal(await changedAt(), timestamp);
+    await resetMarker();
+    await sync();
+    assert.equal(await changedAt(), null);
     const selected = await runtime.query.selectFrom("care_entries")
       .select(["id", "start_datetime", "end_datetime"])
       .where("contact_rule_id", "=", ruleId)
@@ -1383,13 +1413,22 @@ async function recurringCareChangeSummary(runtime: PersistenceRuntime) {
           }
         };
     const preview = await previewContactRuleChange(ruleId, request, runtime.query, timestamp);
-    await runtime.transaction((database) => applyContactRuleChange({
+    const apply = (database: Parameters<typeof applyContactRuleChange>[0]["database"]) => applyContactRuleChange({
       ruleId,
       request: { ...request, previewFingerprint: preview.fingerprint },
       userEmail: "parity-test",
       database,
       now: timestamp
-    }));
+    });
+    if (scope === "occurrence") {
+      await assert.rejects(runtime.transaction(async (database) => {
+        await apply(database);
+        throw new Error("parity rollback");
+      }), /parity rollback/);
+      assert.equal(await changedAt(), null);
+    }
+    await runtime.transaction(apply);
+    assert.equal(await changedAt(), timestamp);
     const ruleRows = await runtime.query.selectFrom("contact_rules")
       .select(["id", "start_date", "end_date", "active"])
       .where((expression) => expression.or([
@@ -1773,6 +1812,87 @@ test("PostgreSQL first-use completion commits exactly one concurrent owner", {
       .executeTakeFirstOrThrow()).count), 1);
   } finally {
     await Promise.all([first.close(), second.close()]);
+  }
+});
+
+async function assertExternalCalendarCapacity(runtime: PersistenceRuntime, concurrent = runtime): Promise<void> {
+  const input = (count: number, name = "Synthetic overlay") => ({
+    name,
+    color: "#087f7b",
+    sourceType: "overlay" as const,
+    content: [
+      "BEGIN:VCALENDAR", "VERSION:2.0",
+      ...Array.from({ length: count }, (_, index) => [
+        "BEGIN:VEVENT", `UID:fixture-${index}`, "DTSTART:20260701T090000Z",
+        "DTEND:20260701T100000Z", "SUMMARY:Fictional event", "END:VEVENT"
+      ].join("\r\n")),
+      "END:VCALENDAR", ""
+    ].join("\r\n")
+  });
+  const limitError = (error: unknown) =>
+    error instanceof ExternalCalendarError && error.code === "external_calendar_limit";
+  const eventCount = async () => Number((await runtime.query.selectFrom("external_calendar_events")
+    .select(({ fn }) => fn.countAll<number>().as("count")).executeTakeFirstOrThrow()).count);
+  const first = await importExternalCalendar(runtime, input(1999));
+  for (let i = 0; i < 4; i++) await importExternalCalendar(runtime, input(2000));
+  await runtime.query.updateTable("external_calendar_sources").set({ visible: 0 })
+    .where("id", "=", first.source.id).execute();
+  assert.equal(await eventCount(), 9999);
+
+  const imports = await Promise.allSettled([
+    importExternalCalendar(runtime, input(1)),
+    importExternalCalendar(concurrent, input(1))
+  ]);
+  assert.equal(imports.filter((result) => result.status === "fulfilled").length, 1);
+  assert.ok(imports.some((result) => result.status === "rejected" && limitError(result.reason)));
+  assert.equal(await eventCount(), 10000);
+  await assert.rejects(importExternalCalendar(runtime, input(2000, "Rejected replacement"), first.source.id), limitError);
+  assert.equal((await listExternalCalendarSources(runtime.query)).find(({ id }) => id === first.source.id)?.name, first.source.name);
+  assert.equal(await eventCount(), 10000);
+  await importExternalCalendar(runtime, input(1999, "Accepted replacement"), first.source.id);
+  assert.equal(await eventCount(), 10000);
+
+  const sources = await listExternalCalendarSources(runtime.query);
+  for (let i = sources.length; i < 19; i++) await importExternalCalendar(runtime, input(0));
+  const finalSlots = await Promise.allSettled([
+    importExternalCalendar(runtime, input(0)),
+    importExternalCalendar(concurrent, input(0))
+  ]);
+  assert.equal(finalSlots.filter((result) => result.status === "fulfilled").length, 1);
+  assert.ok(finalSlots.some((result) => result.status === "rejected" && limitError(result.reason)));
+  assert.equal((await listExternalCalendarSources(runtime.query)).length, 20);
+  await assert.rejects(importExternalCalendar(runtime, input(0)), limitError);
+  const legacySource = await runtime.query.selectFrom("external_calendar_sources").selectAll()
+    .where("id", "=", first.source.id).executeTakeFirstOrThrow();
+  await runtime.query.insertInto("external_calendar_sources")
+    .values({ ...legacySource, id: "restored-fixture-source" }).execute();
+  assert.equal((await listExternalCalendarSources(runtime.query)).length, 21);
+  await assert.rejects(importExternalCalendar(runtime, input(0)), limitError);
+  assert.equal(await deleteExternalCalendarSource(runtime.query, "restored-fixture-source"), true);
+  assert.equal(await deleteExternalCalendarSource(runtime.query, first.source.id), true);
+  await importExternalCalendar(runtime, input(1));
+  assert.equal((await listExternalCalendarSources(runtime.query)).length, 20);
+  assert.equal(await eventCount(), 8002);
+}
+
+test("external calendar imports enforce atomic source and event capacity on SQLite", async () => {
+  const runtime = await sqliteRuntime();
+  try {
+    await assertExternalCalendarCapacity(runtime);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("external calendar imports serialize source and event capacity across PostgreSQL connections", {
+  skip: !postgresConfigured
+}, async () => {
+  const runtime = await postgresRuntime();
+  const concurrent = createPersistenceRuntime(postgresOptions());
+  try {
+    await assertExternalCalendarCapacity(runtime, concurrent);
+  } finally {
+    await Promise.all([runtime.close(), concurrent.close()]);
   }
 });
 

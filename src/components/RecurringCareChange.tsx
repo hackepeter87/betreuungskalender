@@ -191,6 +191,7 @@ export function RecurringCareSeriesForm({
             groupLabel={copy(locale, "common", "start")}
             dateLabel={copy(locale, "common", "date")}
             timeLabel={copy(locale, "common", "time")}
+            helpId="careEntry.startDateTime"
             dateInput={{ "data-testid": "series-start-date", value: startDate, onChange: (event) => { setStartDate(event.target.value); clearPreview(); } }}
             timeInput={{ "data-testid": "series-start-time", value: startTime, onChange: (event) => { setStartTime(event.target.value); clearPreview(); } }}
           />
@@ -198,6 +199,7 @@ export function RecurringCareSeriesForm({
             groupLabel={copy(locale, "common", "end")}
             dateLabel={copy(locale, "common", "date")}
             timeLabel={copy(locale, "common", "time")}
+            helpId="careEntry.endDateTime"
             dateInput={{ className: rangeInvalid ? "input--warning" : "", "data-testid": "series-end-date", value: endDate, min: startDate, "aria-invalid": rangeInvalid, onChange: (event) => { setEndDate(event.target.value); clearPreview(); } }}
             timeInput={{ className: rangeInvalid ? "input--warning" : "", "data-testid": "series-end-time", value: endTime, "aria-invalid": rangeInvalid, onChange: (event) => { setEndTime(event.target.value); clearPreview(); } }}
           />

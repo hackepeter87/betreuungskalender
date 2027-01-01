@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import { createHash, randomUUID } from "node:crypto";
 import { omitUndefinedValues } from "../../shared/objects.js";
 import { lookup } from "node:dns/promises";
@@ -7,6 +8,7 @@ import { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import ICAL from "ical.js";
 import ipaddr from "ipaddr.js";
+import { sql } from "kysely";
 import type { ApiExternalCalendarSourceKind, ApiExternalCalendarSourceType } from "../../shared/api.js";
 import {
   isTimedRangeWithinDays,
@@ -26,6 +28,8 @@ const MAX_ICS_BYTES = 1_000_000;
 const MAX_ICS_EVENTS = 2_000;
 const MAX_ICS_TOTAL_OCCUPIED_DAYS = 20_000;
 const MAX_VISIBLE_EXTERNAL_EVENTS = 10_000;
+const MAX_STORED_EXTERNAL_SOURCES = 20;
+const MAX_STORED_EXTERNAL_EVENTS = 10_000;
 const MAX_TEXT_LENGTH = 10_000;
 const MAX_FEED_URL_LENGTH = 2_048;
 const FEED_FETCH_TIMEOUT_MS = 10_000;
@@ -206,11 +210,8 @@ export function normalizeExternalCalendarFeedUrl(input: string): string {
 export function redactExternalCalendarFeedUrl(input: string): string {
   try {
     const url = new URL(input);
-    url.username = "";
-    url.password = "";
-    url.hash = "";
-    url.search = url.search ? "?..." : "";
-    return url.href;
+    // Both path and query may carry credentials.
+    return url.protocol === "https:" ? url.origin : "invalid-url";
   } catch {
     return "invalid-url";
   }
@@ -264,7 +265,10 @@ const defaultFetchDependencies: ExternalCalendarFetchDependencies = {
           accept: "text/calendar, text/plain;q=0.8, */*;q=0.1",
           "accept-encoding": "gzip, deflate, br"
         },
+        // A pooled socket could bypass the lookup approved for this request.
+        agent: false,
         lookup: pinnedLookup(address),
+        rejectUnauthorized: true,
         signal
       }, (response) => {
         resolve({
@@ -294,7 +298,7 @@ function abortable<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-async function resolvePublicAddress(
+async function resolveFeedAddress(
   url: URL,
   dependencies: ExternalCalendarFetchDependencies,
   signal: AbortSignal
@@ -303,7 +307,16 @@ async function resolvePublicAddress(
     dependencies.resolve(url.hostname.replace(/^\[/, "").replace(/\]$/, "")),
     signal
   );
-  if (addresses.length === 0 || addresses.some(({ address }) => !isPublicIpAddress(address))) {
+  const target = config.externalCalendarPrivateTargets.find(rule => rule.hostname === url.hostname.replace(/\.$/, ""));
+  const allowed = ({ address, family }: ExternalCalendarResolvedAddress) => {
+    if (isIP(address) !== family || address.includes("%")) return false;
+    if (!target) return isPublicIpAddress(address);
+    const parsed = ipaddr.parse(address);
+    return (parsed.range() === "private" || parsed.range() === "uniqueLocal") &&
+      target.addresses.includes(parsed.toString());
+  };
+  if ((target && (url.protocol !== "https:" || (url.port && url.port !== "443"))) ||
+    addresses.length === 0 || !addresses.every(allowed)) {
     throw new ExternalCalendarError("external_calendar_fetch_failed", "Calendar feed could not be fetched.");
   }
   return addresses[0] as ExternalCalendarResolvedAddress;
@@ -369,7 +382,7 @@ export async function fetchExternalCalendarFeedContent(
   const timeout = setTimeout(() => controller.abort(), dependencies.timeoutMs ?? FEED_FETCH_TIMEOUT_MS);
   try {
     for (let redirectCount = 0; redirectCount <= MAX_FEED_REDIRECTS; redirectCount += 1) {
-      const address = await resolvePublicAddress(url, dependencies, controller.signal);
+      const address = await resolveFeedAddress(url, dependencies, controller.signal);
       const response = await abortable(
         dependencies.request(url, address, controller.signal),
         controller.signal
@@ -497,20 +510,54 @@ async function requiredSourceById(database: DatabaseExecutor, id: string) {
   return source;
 }
 
+async function lockCalendarImports(driver: PersistenceRuntime["driver"], database: DatabaseExecutor): Promise<void> {
+  // Acquire write intent before counting. PostgreSQL readers can still run;
+  // SQLite must not upgrade a stale read transaction to a writer.
+  if (driver === "postgres") {
+    await sql`LOCK TABLE external_calendar_sources IN SHARE ROW EXCLUSIVE MODE`.execute(database);
+  } else {
+    await sql`UPDATE external_calendar_sources SET id = id WHERE 1 = 0`.execute(database);
+  }
+}
+
+function eventKey(uid: string, recurrenceId: string): string {
+  return JSON.stringify([uid, recurrenceId]);
+}
+
+function nextImportTime(timestamp: string, previous: string | undefined): string {
+  // last_imported_at also identifies the version observed before a feed fetch.
+  const previousTime = Date.parse(previous ?? "");
+  return previousTime >= Date.parse(timestamp) ? new Date(previousTime + 1).toISOString() : timestamp;
+}
+
+async function assertCalendarCapacity(
+  database: DatabaseExecutor,
+  events: ParsedExternalCalendarEvent[],
+  sourceId: string | undefined
+): Promise<void> {
+  const { count: sources } = await database.selectFrom("external_calendar_sources")
+    .select(({ fn }) => fn.countAll<number>().as("count"))
+    .executeTakeFirstOrThrow();
+  if (Number(sources) + (sourceId ? 0 : 1) > MAX_STORED_EXTERNAL_SOURCES) {
+    throw new ExternalCalendarError("external_calendar_limit", "Calendar storage limit exceeded.");
+  }
+  const others = database.selectFrom("external_calendar_events")
+    .select(({ fn }) => fn.countAll<number>().as("count"));
+  const { count: otherEvents } = await (sourceId ? others.where("source_id", "!=", sourceId) : others)
+    .executeTakeFirstOrThrow();
+  const incomingCount = new Set(events.map((event) => eventKey(event.icalUid, event.recurrenceId))).size;
+  if (Number(otherEvents) + incomingCount > MAX_STORED_EXTERNAL_EVENTS) {
+    throw new ExternalCalendarError("external_calendar_limit", "Calendar storage limit exceeded.");
+  }
+}
+
 async function writeEvents(
   database: DatabaseExecutor,
   sourceId: string,
   events: ParsedExternalCalendarEvent[],
   timestamp: string
 ): Promise<void> {
-  const existingCount = await database.selectFrom("external_calendar_events")
-    .select(({ fn }) => fn.countAll<number>().as("count"))
-    .where("source_id", "=", sourceId)
-    .executeTakeFirst();
-  if (Number(existingCount?.count ?? 0) > MAX_ICS_EVENTS) {
-    throw new ExternalCalendarError("external_calendar_limit", "Calendar source contains too many stored events.");
-  }
-  const retained = new Set(events.map((event) => `${event.icalUid}\u0000${event.recurrenceId}`));
+  const retained = new Set(events.map((event) => eventKey(event.icalUid, event.recurrenceId)));
   for (const event of events) {
     await database.insertInto("external_calendar_events").values({
       id: randomUUID(),
@@ -539,17 +586,16 @@ async function writeEvents(
       })).execute();
   }
   const existing = await database.selectFrom("external_calendar_events")
-    .select(["ical_uid", "recurrence_id"])
+    .select(["id", "ical_uid", "recurrence_id"])
     .where("source_id", "=", sourceId)
     .execute();
-  for (const event of existing) {
-    if (!retained.has(`${event.ical_uid}\u0000${event.recurrence_id}`)) {
-      await database.deleteFrom("external_calendar_events")
-        .where("source_id", "=", sourceId)
-        .where("ical_uid", "=", event.ical_uid)
-        .where("recurrence_id", "=", event.recurrence_id)
-        .execute();
-    }
+  const removedIds = existing.filter((event) => !retained.has(eventKey(event.ical_uid, event.recurrence_id)))
+    .map((event) => event.id);
+  for (let offset = 0; offset < removedIds.length; offset += 500) {
+    await database.deleteFrom("external_calendar_events")
+      .where("source_id", "=", sourceId)
+      .where("id", "in", removedIds.slice(offset, offset + 500))
+      .execute();
   }
 }
 
@@ -562,6 +608,9 @@ export async function importExternalCalendar(
   const timestamp = nowIso();
   const id = sourceId ?? randomUUID();
   return runtime.transaction(async (database) => {
+    await lockCalendarImports(runtime.driver, database);
+    const previous = sourceId ? await requiredSourceById(database, sourceId) : undefined;
+    await assertCalendarCapacity(database, events, sourceId);
     if (sourceId) {
       const changed = await database.updateTable("external_calendar_sources").set({
         name: input.name,
@@ -571,7 +620,7 @@ export async function importExternalCalendar(
         feed_url: null,
         last_refresh_at: null,
         last_refresh_error: null,
-        last_imported_at: timestamp,
+        last_imported_at: nextImportTime(timestamp, previous?.lastImportedAt),
         updated_at: timestamp
       }).where("id", "=", id).executeTakeFirst();
       if (changed.numUpdatedRows === 0n) {
@@ -609,6 +658,9 @@ export async function importExternalCalendarFeed(
   const timestamp = nowIso();
   const id = sourceId ?? randomUUID();
   return runtime.transaction(async (database) => {
+    await lockCalendarImports(runtime.driver, database);
+    const previous = sourceId ? await requiredSourceById(database, sourceId) : undefined;
+    await assertCalendarCapacity(database, events, sourceId);
     if (sourceId) {
       const changed = await database.updateTable("external_calendar_sources").set({
         name: input.name,
@@ -616,7 +668,7 @@ export async function importExternalCalendarFeed(
         source_type: input.sourceType,
         source_kind: "url",
         feed_url: url,
-        last_imported_at: timestamp,
+        last_imported_at: nextImportTime(timestamp, previous?.lastImportedAt),
         last_refresh_at: timestamp,
         last_refresh_error: null,
         updated_at: timestamp
@@ -654,26 +706,39 @@ export async function refreshExternalCalendarFeed(runtime: PersistenceRuntime, i
   if (current.source_kind !== "url" || typeof current.feed_url !== "string") {
     throw new ExternalCalendarError("external_calendar_invalid", "External calendar source is not a URL feed.");
   }
+  const feedUrl = current.feed_url;
+  const currentSource = (database: DatabaseExecutor) => database.updateTable("external_calendar_sources")
+    .where("id", "=", id)
+    .where("source_kind", "=", "url")
+    .where("feed_url", "=", feedUrl)
+    .where("last_imported_at", "=", current.last_imported_at);
   const timestamp = nowIso();
   try {
-    const content = await fetchExternalCalendarFeedContent(current.feed_url);
+    const content = await fetchExternalCalendarFeedContent(feedUrl);
     const events = parseIcs(content);
     return await runtime.transaction(async (database) => {
-      await database.updateTable("external_calendar_sources").set({
-        last_imported_at: timestamp,
+      await lockCalendarImports(runtime.driver, database);
+      const changed = await currentSource(database).set({
+        last_imported_at: nextImportTime(timestamp, current.last_imported_at),
         last_refresh_at: timestamp,
         last_refresh_error: null,
         updated_at: timestamp
-      }).where("id", "=", id).execute();
+      }).executeTakeFirst();
+      if (changed.numUpdatedRows === 0n) {
+        throw new ExternalCalendarError("external_calendar_not_found", "Calendar feed is no longer available for this refresh.");
+      }
+      await assertCalendarCapacity(database, events, id);
       await writeEvents(database, id, events, timestamp);
       return { source: await requiredSourceById(database, id), importedEvents: events.length };
     });
   } catch (error) {
-    await runtime.query.updateTable("external_calendar_sources").set({
+    await currentSource(runtime.query).where((condition) => condition.or([
+      condition("last_refresh_at", "is", null),
+      condition("last_refresh_at", "<=", timestamp)
+    ])).set({
       last_refresh_at: timestamp,
-      last_refresh_error: error instanceof ExternalCalendarError ? error.code : "external_calendar_fetch_failed",
-      updated_at: timestamp
-    }).where("id", "=", id).execute();
+      last_refresh_error: error instanceof ExternalCalendarError ? error.code : "external_calendar_fetch_failed"
+    }).execute();
     throw error;
   }
 }

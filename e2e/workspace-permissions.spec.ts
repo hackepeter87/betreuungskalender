@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  dateInCurrentMonth,
   expectNoDocumentHorizontalOverflow,
   navigate,
   openApp,
@@ -49,6 +50,11 @@ test("keeps the viewer experience read-only and free of administrative sections"
   });
 
   await openApp(page);
+  await navigate(page, "dashboard");
+  await page.getByTestId(`calendar-day-${dateInCurrentMonth(8)}`).click();
+  await expect(page.locator(".calendar-day-popover")).toBeVisible();
+  await expect(page.locator(".calendar-day-popover")).toHaveAttribute("role", "dialog");
+  await page.locator(".calendar-day-popover .calendar-day-popover__header .icon-button").click();
   await navigate(page, "calendar");
   await expect(page.getByTestId("calendar-add-entry")).toHaveCount(0);
   await expect(page.getByTestId("calendar-add-unavailable")).toHaveCount(0);

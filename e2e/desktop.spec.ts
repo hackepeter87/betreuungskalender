@@ -425,20 +425,33 @@ test("keeps application branding and sidebar footer controls aligned", async ({ 
   expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(viewport!.height);
 });
 
-test("uses a fluid desktop page baseline and stacks dashboard secondary panels", async ({ page }) => {
+test("uses a fluid desktop page baseline and places dashboard calendar beside upcoming", async ({ page }) => {
   await openApp(page);
 
   const mainWidth = await page.locator("main.main").evaluate((element) => element.getBoundingClientRect().width);
   const dashboardWidth = await page.getByTestId("page-dashboard").evaluate((element) => element.getBoundingClientRect().width);
   expect(dashboardWidth).toBeGreaterThan(mainWidth - 2);
 
-  const calendar = page.locator(".dashboard-layout > .calendar-panel");
+  const planning = page.getByTestId("dashboard-planning");
+  const calendar = planning.locator(":scope > .calendar-panel");
+  const upcoming = planning.locator(":scope > .dashboard-upcoming-panel");
   const secondary = page.locator(".dashboard-layout > .dashboard-sidebar");
   const calendarBox = await calendar.boundingBox();
+  const upcomingBox = await upcoming.boundingBox();
   const secondaryBox = await secondary.boundingBox();
   expect(calendarBox).not.toBeNull();
+  expect(upcomingBox).not.toBeNull();
   expect(secondaryBox).not.toBeNull();
+  expect(upcomingBox!.x).toBeGreaterThanOrEqual(calendarBox!.x + calendarBox!.width - 1);
+  expect(upcomingBox!.y).toBe(calendarBox!.y);
   expect(secondaryBox!.y).toBeGreaterThanOrEqual(calendarBox!.y + calendarBox!.height);
+  const readingOrder = await planning.evaluate((layout) => {
+    const calendar = layout.querySelector(".calendar-panel");
+    const upcoming = layout.querySelector(".dashboard-upcoming-panel");
+    const metrics = layout.parentElement?.querySelector(".metric-grid");
+    return Boolean(calendar && upcoming && metrics && calendar.compareDocumentPosition(upcoming) & Node.DOCUMENT_POSITION_FOLLOWING && upcoming.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(readingOrder).toBe(true);
 
   for (const route of ["settings", "backup", "report", "rules"] as const) {
     await navigate(page, route);
@@ -1393,7 +1406,7 @@ test("shows open care confirmations in the notification center", async ({ page, 
   await openApp(page);
   await expect(page.getByTestId("sidebar-notification-center-badge")).toHaveText("3");
 
-  const calendar = page.locator(".dashboard-layout > .calendar-panel");
+  const calendar = page.locator(".dashboard-planning > .calendar-panel");
   const confirmations = page.getByTestId("open-confirmations");
   const summaries = page.getByTestId("dashboard-summary-grid");
   await expect(confirmations).toBeVisible();

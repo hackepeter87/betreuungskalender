@@ -14,6 +14,7 @@ precedence. Never commit production `.env` files.
 | Variable | Purpose | Example | Required | Default | Security relevance |
 | --- | --- | --- | --- | --- | --- |
 | `NODE_ENV` | Runtime mode and production error handling | `production` | Recommended | `development` | Production hides internal error details |
+| `EXTERNAL_CALENDAR_PRIVATE_TARGETS` | Exact private HTTPS calendar destinations | `[]` | Optional | Empty policy when unset | Strict startup validation; hostname and every resolved address must match; port 443 only |
 | `HOST` | Listener address | `127.0.0.1` | Optional | `127.0.0.1` | Use loopback when a local proxy is in front |
 | `PORT` | HTTP port | `3000` | Optional | `3000` | Expose only through the intended firewall/proxy |
 | `APP_RELEASE_VERSION` | Release Compose image tag | `X.Y.Z` | Required for `deploy/compose.yml` | None | Must match the extracted release package version |
@@ -424,3 +425,50 @@ non-sensitive JSON error.
 
 The default store is process-local. For a horizontally scaled deployment, use
 a shared rate-limit store as part of a separately reviewed deployment change.
+
+## External calendar storage
+
+Each instance can store up to 20 external calendar sources and 10,000 imported
+events across all sources, including hidden ones. A single import or refresh
+still accepts at most 2,000 events. Replacing a source counts its new events
+instead of its previous events. If an import would exceed a limit, the app
+rejects it and keeps the previous data. A failed refresh records a generic
+status and leaves the last successful import intact. Existing sources are
+never removed automatically; delete unused sources to free capacity.
+Full instance restore and portable transfer keep their existing separate
+validation rules; this limit governs external calendar imports and refreshes.
+
+## Private external-calendar destinations
+
+By default, the server fetches external calendars only from public HTTPS
+destinations. An operator can opt in to an exact allowlist for private feeds.
+The policy applies only to external calendar imports and refreshes.
+
+```dotenv
+EXTERNAL_CALENDAR_PRIVATE_TARGETS='[{"hostname":"calendar.example.test","addresses":["10.77.0.10"]}]'
+```
+
+In Helm, set this string under `config.EXTERNAL_CALENDAR_PRIVATE_TARGETS`. Use
+only approved destinations. Unset the variable or set it to `[]` and restart
+to disable the exception. An empty string or invalid configuration prevents
+startup without logging the rejected value.
+
+- Use at most 32 distinct full ASCII DNS names (punycode for internationalized
+  names), with 1 to 16 distinct bare IPv4 RFC1918 or IPv6 ULA addresses each.
+  Do not include schemes, ports, wildcards, trailing dots, CIDR ranges or
+  IPv6 scope identifiers. IP literals in feed URLs do not use the exception.
+- An approved hostname can only use HTTPS on port 443. Every resolver answer
+  must appear in its configured set; mixed or unexpected answers are rejected,
+  even public ones. Hostnames are case-insensitive; a trailing dot in the feed
+  URL does not bypass the policy. Unlisted hosts retain public-only validation.
+- Redirects are checked again. The app connects to a checked address and still
+  validates the certificate for the original hostname. A trusted certificate
+  for that hostname is required.
+- Approve only hosts you trust to serve all paths, not a forward proxy. Keep
+  DNS and outbound network isolation in place and grant egress only to the
+  approved IPs on TCP 443. Keep real feed URLs and network values private.
+
+On the exact testing artifact, verify public imports without the setting,
+approved imports and refreshes with it, rejection of unapproved destinations,
+and DNS, TLS and redirect behavior. Disabling the exception does not delete
+already imported data.

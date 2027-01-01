@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   createChild,
   createEntry,
+  dateInCurrentMonth,
   expectNoDocumentHorizontalOverflow,
   expectNoUnavailableModalOverflow,
   navigate,
@@ -11,6 +12,36 @@ import {
 
 test.beforeEach(async ({ request }) => {
   await resetApp(request);
+});
+
+test("shows a compact tappable month grid on the dashboard at phone widths", async ({ page }) => {
+  await openApp(page);
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.reload();
+    await expect(page.getByTestId("app-loading")).toBeHidden();
+
+    const planning = page.getByTestId("dashboard-planning");
+    const calendar = planning.locator(":scope > .calendar-panel");
+    const upcoming = planning.locator(":scope > .dashboard-upcoming-panel");
+    const grid = calendar.locator(".calendar-wrap--compact");
+    await expect(calendar).toBeVisible();
+    await expect(upcoming).toBeVisible();
+    await expect(grid).toBeVisible();
+    await expect(grid.locator(".calendar-weekdays > div:visible")).toHaveCount(7);
+
+    const day = grid.getByTestId(`calendar-day-${dateInCurrentMonth(8)}`);
+    const dayBox = await day.boundingBox();
+    expect(dayBox).not.toBeNull();
+    expect(dayBox!.height).toBeGreaterThanOrEqual(44);
+    await day.click();
+    await expect(page.locator(".calendar-day-popover")).toBeVisible();
+    await expect(page.locator(".calendar-day-popover")).toHaveAttribute("role", "dialog");
+    await page.locator(".calendar-day-popover .calendar-day-popover__header .icon-button").click();
+    await expect(page.locator(".calendar-day-popover")).toHaveCount(0);
+    await expectNoDocumentHorizontalOverflow(page);
+  }
 });
 
 test("keeps first-use setup readable on a narrow screen", async ({

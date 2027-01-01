@@ -125,8 +125,11 @@ button.metric-card {
   gap: 18px;
 }
 
-.dashboard-upcoming-panel {
-  margin-bottom: 18px;
+.dashboard-planning {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.75fr);
+  align-items: start;
+  gap: 18px;
 }
 
 .dashboard-sidebar {

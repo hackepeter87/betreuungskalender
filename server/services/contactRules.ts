@@ -18,6 +18,7 @@ import type { DatabaseExecutor } from "../db/runtime.js";
 import { bool, makeId, nowIso } from "./common.js";
 import { previewPlannedCareConflicts } from "./careConflicts.js";
 import {
+  markDomainClosedMonthsChangedForTimedRanges,
   recordDomainAudit,
   syncPersistedChildJunction
 } from "./domainPersistence.js";
@@ -370,6 +371,92 @@ async function existingGeneratedEntry(
     .executeTakeFirst() as ExistingGeneratedRow | undefined;
 }
 
+interface GeneratedEntryValues {
+  generated_by_pattern_id: string;
+  rule_occurrence_date: string;
+  contact_rule_segment_id: string;
+  contact_rule_occurrence_key: string;
+  responsible_party_id: string | null;
+  contact_rule_sync_state: "generated";
+  start_datetime: string;
+  end_datetime: string;
+  care_scope: "overnight" | "half_day" | "hourly";
+  overnight: number;
+  weekend: number;
+  duration_minutes: number;
+  is_contact_time: number;
+}
+
+function generatedEntryValues(
+  rule: ApiContactRule,
+  expanded: ExpandedContactRuleEntry
+): GeneratedEntryValues {
+  const durationMinutes = Math.round(
+    (Date.parse(expanded.endDateTime) - Date.parse(expanded.startDateTime)) / 60000
+  );
+  return {
+    generated_by_pattern_id: rule.sourceContactPatternId ?? rule.id,
+    rule_occurrence_date: expanded.occurrenceDate,
+    contact_rule_segment_id: expanded.segmentId,
+    contact_rule_occurrence_key: expanded.occurrenceKey,
+    responsible_party_id: rule.responsiblePartyId ?? null,
+    contact_rule_sync_state: "generated",
+    start_datetime: expanded.startDateTime,
+    end_datetime: expanded.endDateTime,
+    care_scope: durationMinutes >= 12 * 60 ? "overnight" : durationMinutes >= 5 * 60 ? "half_day" : "hourly",
+    overnight: Number(durationMinutes >= 12 * 60),
+    weekend: Number(["FR", "SA", "SU"].includes(weekdayFor(expanded.occurrenceDate))),
+    duration_minutes: durationMinutes,
+    is_contact_time: Number(durationMinutes < 120)
+  };
+}
+
+interface GeneratedEntryRow extends GeneratedEntryValues {
+  id: string;
+}
+
+async function loadGeneratedEntry(
+  database: DatabaseExecutor,
+  id: string
+): Promise<GeneratedEntryRow | undefined> {
+  return await database.selectFrom("care_entries")
+    .select([
+      "id", "generated_by_pattern_id", "rule_occurrence_date", "contact_rule_segment_id",
+      "contact_rule_occurrence_key", "responsible_party_id", "contact_rule_sync_state", "start_datetime", "end_datetime",
+      "care_scope", "overnight", "weekend", "duration_minutes", "is_contact_time"
+    ])
+    .where("id", "=", id)
+    .where("deleted_at", "is", null)
+    .executeTakeFirst() as GeneratedEntryRow | undefined;
+}
+
+async function loadGeneratedChildIds(
+  database: DatabaseExecutor,
+  entryId: string
+): Promise<string[]> {
+  const rows = await database.selectFrom("care_entry_children")
+    .select("child_id")
+    .where("care_entry_id", "=", entryId)
+    .where("deleted_at", "is", null)
+    .orderBy("child_id")
+    .execute();
+  return rows.map((row) => row.child_id);
+}
+
+function generatedEntryChanged(
+  existing: GeneratedEntryRow,
+  next: GeneratedEntryValues,
+  existingChildIds: string[],
+  nextChildIds: string[]
+): boolean {
+  const expectedChildren = new Set(nextChildIds);
+  return Object.keys(next).some((field) => {
+    const key = field as keyof GeneratedEntryValues;
+    return existing[key] !== next[key];
+  }) || existingChildIds.length !== expectedChildren.size ||
+    existingChildIds.some((id) => !expectedChildren.has(id));
+}
+
 async function insertGeneratedEntry(input: {
   database: DatabaseExecutor;
   rule: ApiContactRule;
@@ -381,30 +468,19 @@ async function insertGeneratedEntry(input: {
 }): Promise<void> {
   await assertDemoCareEntryCapacity(input.database, config.demoModeEnabled);
   const id = makeId("entry");
-  const durationMinutes = Math.round(
-    (Date.parse(input.expanded.endDateTime) - Date.parse(input.expanded.startDateTime)) / 60000
-  );
+  const generated = generatedEntryValues(input.rule, input.expanded);
   await input.database.insertInto("care_entries").values({
     id,
-    generated_by_pattern_id: input.rule.sourceContactPatternId ?? input.rule.id,
-    rule_occurrence_date: input.expanded.occurrenceDate,
+    ...generated,
     contact_rule_id: input.rule.id,
-    contact_rule_segment_id: input.expanded.segmentId,
-    contact_rule_occurrence_key: input.expanded.occurrenceKey,
-    responsible_party_id: input.rule.responsiblePartyId ?? null,
     contact_rule_sync_state: "generated",
-    start_datetime: input.expanded.startDateTime,
-    end_datetime: input.expanded.endDateTime,
     status: "planned",
-    care_scope: durationMinutes >= 12 * 60 ? "overnight" : durationMinutes >= 5 * 60 ? "half_day" : "hourly",
     cancellation_reason: null,
     confirmation_note: null,
     confirmed_at: null,
     confirmed_by: null,
-    overnight: Number(durationMinutes >= 12 * 60),
     school_handover: 0,
     holiday: 0,
-    weekend: Number(["FR", "SA", "SU"].includes(weekdayFor(input.expanded.occurrenceDate))),
     additional_care: 0,
     location: null,
     custom_location: null,
@@ -413,8 +489,6 @@ async function insertGeneratedEntry(input: {
     notes: null,
     evidence_reference: null,
     has_evidence: 0,
-    duration_minutes: durationMinutes,
-    is_contact_time: Number(durationMinutes < 120),
     actual_start_datetime: null,
     actual_end_datetime: null,
     actual_responsible_party_id: null,
@@ -435,6 +509,9 @@ async function insertGeneratedEntry(input: {
     id,
     input.rule.childIds,
     input.timestamp
+  );
+  await markDomainClosedMonthsChangedForTimedRanges(
+    input.database, input.userEmail, id, [[generated.start_datetime, generated.end_datetime]], input.timestamp
   );
   if (input.recordAudit) {
     await recordDomainAudit(input.database, {
@@ -462,24 +539,19 @@ async function updateGeneratedEntry(input: {
   timestamp: string;
   userEmail: string;
 }): Promise<void> {
-  const durationMinutes = Math.round(
-    (Date.parse(input.expanded.endDateTime) - Date.parse(input.expanded.startDateTime)) / 60000
+  const existing = await loadGeneratedEntry(input.database, input.id);
+  const existingChildIds = await loadGeneratedChildIds(input.database, input.id);
+  const generated = generatedEntryValues(input.rule, input.expanded);
+  const changed = existing === undefined || generatedEntryChanged(
+    existing,
+    generated,
+    existingChildIds,
+    input.rule.childIds
   );
   await input.database.updateTable("care_entries").set({
-    generated_by_pattern_id: input.rule.sourceContactPatternId ?? input.rule.id,
-    rule_occurrence_date: input.expanded.occurrenceDate,
+    ...generated,
     contact_rule_id: input.rule.id,
-    contact_rule_segment_id: input.expanded.segmentId,
-    contact_rule_occurrence_key: input.expanded.occurrenceKey,
-    responsible_party_id: input.rule.responsiblePartyId ?? null,
     contact_rule_sync_state: "generated",
-    start_datetime: input.expanded.startDateTime,
-    end_datetime: input.expanded.endDateTime,
-    care_scope: durationMinutes >= 12 * 60 ? "overnight" : durationMinutes >= 5 * 60 ? "half_day" : "hourly",
-    overnight: Number(durationMinutes >= 12 * 60),
-    weekend: Number(["FR", "SA", "SU"].includes(weekdayFor(input.expanded.occurrenceDate))),
-    duration_minutes: durationMinutes,
-    is_contact_time: Number(durationMinutes < 120),
     updated_by: input.userEmail,
     updated_at: input.timestamp
   }).where("id", "=", input.id).execute();
@@ -490,6 +562,13 @@ async function updateGeneratedEntry(input: {
     input.rule.childIds,
     input.timestamp
   );
+  if (changed) {
+    const ranges: Array<[string, string]> = [[generated.start_datetime, generated.end_datetime]];
+    if (existing) ranges.unshift([existing.start_datetime, existing.end_datetime]);
+    await markDomainClosedMonthsChangedForTimedRanges(
+      input.database, input.userEmail, input.id, ranges, input.timestamp
+    );
+  }
 }
 
 export async function syncContactRule(

@@ -1,5 +1,8 @@
 # Style architecture
 
+See [DESIGN.md](../DESIGN.md) for shared interface patterns and the responsive
+review checklist.
+
 The application stylesheet is loaded through `src/styles.css`. The entry file
 declares the cascade order and imports each stylesheet into exactly one layer.
 It must not contain selectors or declarations of its own. Its order is a
@@ -101,9 +104,10 @@ not become active again through ownership reordering.
 
 Calendar exceptions are intentional: the desktop grid retains its minimum cell
 size, while the mobile grid uses compact labels and a bottom day-detail drawer.
-The mobile dashboard uses its dedicated metric arrangement and agenda instead
-of squeezing the desktop calendar. No date range, counting, filtering, or data
-loading logic belongs in these stylesheets.
+The dashboard places the month grid beside upcoming appointments when space
+permits. On phones it shows a compact month grid with day details; the dedicated
+calendar still opens in agenda view. No date range, counting,
+filtering, or data loading logic belongs in these stylesheets.
 
 ## Standalone public pages
 

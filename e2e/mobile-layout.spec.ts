@@ -109,7 +109,7 @@ for (const viewport of [
     await expect(previousStep).toBeHidden();
     await expect(page.getByTestId("contact-mobile-next-step")).toBeVisible();
     await expectChildrenInside(
-      page.locator(".generator-panel .form-grid--two"),
+      page.getByTestId("contact-generation-range"),
       page.locator("[data-testid='contact-generation-start'], [data-testid='contact-generation-end']")
     );
 

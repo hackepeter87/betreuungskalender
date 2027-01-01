@@ -28,7 +28,8 @@ export function CalendarGrid({
   onSelectDate,
   onSelectEntry,
   onSelectUnavailable,
-  allowCreate = true
+  allowCreate = true,
+  compact = false
 }: {
   monthKey: string;
   entries: CareEntry[];
@@ -41,6 +42,7 @@ export function CalendarGrid({
   onSelectEntry: (entry: CareEntry) => void;
   onSelectUnavailable?: (period: UnavailablePeriod) => void;
   allowCreate?: boolean;
+  compact?: boolean;
 }) {
   const { locale, intlLocale } = useI18n();
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
@@ -102,9 +104,10 @@ export function CalendarGrid({
     "--day-popover-left": `${Math.max(12, Math.min(openDay.anchor.left, window.innerWidth - 372))}px`,
     "--day-popover-top": `${Math.max(12, Math.min(openDay.anchor.bottom + 8, window.innerHeight - 460))}px`
   } as CSSProperties : undefined;
+  const dayOpensDetails = !allowCreate || compact;
 
   return (
-    <div className="calendar-wrap">
+    <div className={`calendar-wrap${compact ? " calendar-wrap--compact" : ""}`}>
       <div className="calendar-weekdays">
         <div className="calendar-weekdays__week">{copy(locale, "calendar", "weekNumber")}</div>
         {copyList(locale, "calendar", "weekdays").map((label) => <div key={label}>{label}</div>)}
@@ -149,9 +152,18 @@ export function CalendarGrid({
                 className="calendar-day__number"
                 type="button"
                 data-testid={`calendar-day-${day.dateKey}`}
-                onClick={() => onSelectDate(day.dateKey)}
-                disabled={!allowCreate}
-                aria-label={`${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
+                onClick={(event) => {
+                  if (dayOpensDetails) {
+                    dayTriggerRef.current = event.currentTarget;
+                    setOpenDay({ dateKey: day.dateKey, anchor: event.currentTarget.getBoundingClientRect() });
+                  } else {
+                    onSelectDate(day.dateKey);
+                  }
+                }}
+                aria-haspopup={dayOpensDetails ? "dialog" : undefined}
+                aria-label={dayOpensDetails
+                  ? `${day.day}, ${copy(locale, "calendar", "dayOverview", { date: formatDate(day.dateKey, intlLocale) })}`
+                  : `${day.day}, ${copy(locale, "calendar", "addEntryOnDate", { date: day.dateKey })}`}
               >
                 {day.day}
               </button>
@@ -318,6 +330,7 @@ export function CalendarGrid({
               {openDayHolidays.length ? <section><h3>{copy(locale, "calendar", "holidayItems")}</h3>{openDayHolidays.map((period) => <div className="calendar-day-popover__item is-static" key={period.id}><Icon name="sun" size={16} /><span><strong>{period.name}</strong></span></div>)}</section> : null}
               {openDayUnavailable.length ? <section><h3>{copy(locale, "calendar", "unavailableItems")}</h3>{openDayUnavailable.map((period) => onSelectUnavailable ? <button className="calendar-day-popover__item" type="button" key={period.id} onClick={() => { setOpenDay(null); onSelectUnavailable(period); }}><Icon name="briefcase" size={16} /><span><strong>{unavailableCategoryLabels[period.category]}</strong><small>{formatTime(period.startDateTime, intlLocale)}–{formatTime(period.endDateTime, intlLocale)}</small></span><Icon name="chevronRight" size={16} /></button> : <div className="calendar-day-popover__item is-static" key={period.id}><Icon name="briefcase" size={16} /><span><strong>{unavailableCategoryLabels[period.category]}</strong></span></div>)}</section> : null}
               {openDayExternal.length ? <section><h3>{copy(locale, "calendar", "externalItems")}</h3>{openDayExternal.map((event) => <div className="calendar-day-popover__item is-static" key={event.id}><Icon name="calendar" size={16} /><span><strong>{event.title}</strong><small>{event.sourceName}</small></span></div>)}</section> : null}
+              {!openDayEntries.length && !openDayHolidays.length && !openDayUnavailable.length && !openDayExternal.length ? <p className="empty-copy">{copy(locale, "calendar", "dayEmpty")}</p> : null}
             </div>
             {allowCreate ? <footer className="calendar-day-popover__footer"><button className="button button--primary" type="button" onClick={() => { setOpenDay(null); onSelectDate(openDay.dateKey); }}><Icon name="plus" size={17} />{copy(locale, "calendar", "createOnDay")}</button></footer> : null}
           </section>

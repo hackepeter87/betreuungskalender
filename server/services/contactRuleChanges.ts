@@ -17,7 +17,7 @@ import {
 import { retireOpenCareConfirmationRequests } from "./careConfirmations.js";
 import { makeId, nowIso } from "./common.js";
 import {
-  markDomainClosedMonthsChanged,
+  markDomainClosedMonthsChangedForTimedRanges,
   recordDomainAudit,
   syncPersistedChildJunction
 } from "./domainPersistence.js";
@@ -187,6 +187,10 @@ async function loadAffectedEntries(
 
 function isProtected(row: ChangeEntryRow): boolean {
   return Boolean(row.deleted_at) || row.status !== "planned" || row.contact_rule_sync_state === "manual_override";
+}
+
+function sameIds(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
 function expandedFor(
@@ -407,14 +411,8 @@ async function retireEntries(
       updated_at: timestamp
     }).where("id", "=", id).where("deleted_at", "is", null).execute();
     await retireOpenCareConfirmationRequests(database, id, timestamp);
-    await markDomainClosedMonthsChanged(
-      database,
-      userEmail,
-      "care_entry",
-      id,
-      existing.start_datetime.slice(0, 10),
-      existing.end_datetime.slice(0, 10),
-      timestamp
+    await markDomainClosedMonthsChangedForTimedRanges(
+      database, userEmail, id, [[existing.start_datetime, existing.end_datetime]], timestamp
     );
     await recordDomainAudit(database, {
       userEmail,
@@ -439,6 +437,16 @@ export async function applyContactRuleChange(input: {
   if (plan.preview.fingerprint !== previewFingerprint) throw new ContactRuleChangePreviewChangedError();
 
   if (changeRequest.scope === "occurrence") {
+    const selectedChildren = await loadEntryChildren(input.database, [plan.selected.id]);
+    const proposedChildIds = [...new Set(changeRequest.proposedEntry.childIds)].sort();
+    const currentChildIds = [...(selectedChildren.get(plan.selected.id) ?? [])].sort();
+    const proposedResponsiblePartyId = changeRequest.proposedEntry.responsiblePartyId ?? null;
+    const isNoOp = plan.selected.start_datetime === changeRequest.proposedEntry.startDateTime &&
+      plan.selected.end_datetime === changeRequest.proposedEntry.endDateTime &&
+      plan.selected.responsible_party_id === proposedResponsiblePartyId &&
+      sameIds(currentChildIds, proposedChildIds);
+    if (isNoOp) return plan.preview;
+
     const durationMinutes = Math.round(
       (Date.parse(changeRequest.proposedEntry.endDateTime) - Date.parse(changeRequest.proposedEntry.startDateTime)) / 60_000
     );
@@ -465,19 +473,14 @@ export async function applyContactRuleChange(input: {
       action: "updated",
       metadata: { recurringCareChangeScope: "occurrence" }
     });
-    const affectedDates = [
-      plan.selected.start_datetime.slice(0, 10),
-      plan.selected.end_datetime.slice(0, 10),
-      changeRequest.proposedEntry.startDateTime.slice(0, 10),
-      changeRequest.proposedEntry.endDateTime.slice(0, 10)
-    ].sort();
-    await markDomainClosedMonthsChanged(
+    await markDomainClosedMonthsChangedForTimedRanges(
       input.database,
       input.userEmail,
-      "care_entry",
       plan.selected.id,
-      affectedDates[0] ?? changeRequest.proposedEntry.startDateTime.slice(0, 10),
-      affectedDates.at(-1) ?? changeRequest.proposedEntry.endDateTime.slice(0, 10),
+      [
+        [plan.selected.start_datetime, plan.selected.end_datetime],
+        [changeRequest.proposedEntry.startDateTime, changeRequest.proposedEntry.endDateTime]
+      ],
       timestamp
     );
     return plan.preview;

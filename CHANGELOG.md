@@ -6,6 +6,24 @@ project follows semantic versioning where practical.
 
 ## [Unreleased]
 
+### Added
+
+- Document the reusable layout, form and accessibility patterns in DESIGN.md.
+- Allow operators to configure exact private HTTPS destinations for external
+  calendar feeds. The default remains public-only.
+
+### Changed
+
+- Show the month and upcoming appointments together on the dashboard. On
+  phones, a compact month opens day details without entering an edit form.
+
+### Fixed
+
+- Flag affected closed months when recurring care changes their appointments,
+  without reopening them or flagging unchanged schedules.
+- Enforce external calendar storage limits across all sources. Imports and
+  refreshes that exceed a limit leave the last accepted events intact.
+
 ## [1.36.4] - 2026-12-12
 
 ### Security
