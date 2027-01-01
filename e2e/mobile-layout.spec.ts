@@ -52,7 +52,7 @@ test.beforeEach(async ({ request }) => {
   await resetApp(request);
 });
 
-test("switches between a compact dashboard month and a readable week", async ({
+test("trims the compact dashboard calendar without hiding mobile day details", async ({
   page,
   request
 }) => {
@@ -91,7 +91,6 @@ test("switches between a compact dashboard month and a readable week", async ({
     childIds: [child.id],
     responsiblePartyId: party!.id
   };
-  const entries: Array<{ id: string; startTime: string; endTime: string }> = [];
   for (const [startTime, endTime] of [["08:00", "09:00"], ["11:00", "12:00"], ["14:00", "15:00"]]) {
     const response = await request.post("/api/care-entries", {
       data: {
@@ -102,8 +101,6 @@ test("switches between a compact dashboard month and a readable week", async ({
       }
     });
     expect(response.ok(), await response.text()).toBeTruthy();
-    const entry = await response.json() as { id: string };
-    entries.push({ id: entry.id, startTime, endTime });
   }
 
   await page.setViewportSize({ width: 320, height: 800 });
@@ -149,16 +146,29 @@ test("switches between a compact dashboard month and a readable week", async ({
     expect(dayMetrics.days).toHaveLength(35);
     for (const day of dayMetrics.days) {
       expect(day.buttonCount).toBe(1);
-      expect(day.height).toBe(44);
+      expect(day.height).toBeGreaterThanOrEqual(44);
+      expect(day.height).toBeLessThanOrEqual(56);
+      expect(day.height).toBe(dayMetrics.days[0].height);
       expect(day.left).toBeGreaterThanOrEqual(dayMetrics.panel!.left - 1);
       expect(day.right).toBeLessThanOrEqual(dayMetrics.panel!.right + 1);
     }
 
     const activeDay = page.getByTestId("calendar-day-2026-09-03");
     await expect(activeDay).toHaveAttribute("aria-label", /Einträge: 3/);
-    await expect(activeDay.locator(".calendar-day__preview")).toHaveText("Raster");
-    await expect(activeDay.locator(".calendar-event")).toHaveCount(0);
-    await expect(activeDay.getByText("+2", { exact: true })).toBeVisible();
+    const compactEvents = activeDay.locator(":scope > .calendar-event");
+    await expect(compactEvents).toHaveCount(2);
+    await expect(activeDay.getByText("Raster", { exact: true })).toBeVisible();
+    await expect(activeDay.getByText("Zusatz", { exact: true })).toBeVisible();
+    await expect(activeDay.getByText("+1", { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const event of await compactEvents.all()) {
+      const { label, available, needed } = await event.evaluate((element) => ({
+        label: element.textContent,
+        available: element.clientWidth,
+        needed: element.scrollWidth
+      }));
+      expect(needed, `${label} at ${width}px`).toBeLessThanOrEqual(available);
+    }
 
     await activeDay.click();
     const dialog = page.locator(".calendar-day-popover");
@@ -173,66 +183,6 @@ test("switches between a compact dashboard month and a readable week", async ({
     await expect(dialog).toHaveCount(0);
     await expect(activeDay).toBeFocused();
     await expectNoDocumentHorizontalOverflow(page);
-
-    const calendarViews = page.getByRole("group", { name: "Kalenderansicht" });
-    const monthView = calendarViews.getByRole("button", { name: "Monat", exact: true });
-    const weekView = calendarViews.getByRole("button", { name: "Woche", exact: true });
-    await expect(monthView).toHaveAttribute("aria-pressed", "true");
-    await expect(weekView).toHaveAttribute("aria-pressed", "false");
-
-    await weekView.click();
-    await expect(weekView).toHaveAttribute("aria-pressed", "true");
-    const weekToolbar = page.getByTestId("week-toolbar");
-    await expect(weekToolbar).toBeVisible();
-    await expect(weekToolbar.getByRole("button", { name: "Vorherige Woche" })).toBeVisible();
-    await expect(weekToolbar.getByRole("button", { name: "Nächste Woche" })).toBeVisible();
-    await expect(weekToolbar.getByRole("button", { name: "Heute" })).toBeVisible();
-    await expect(weekToolbar).toHaveAttribute("data-start-date", "2026-08-31");
-    await expect(weekToolbar).toHaveAttribute("data-end-date", "2026-09-06");
-
-    const weekThursday = page.getByTestId("agenda-day-2026-09-03");
-    await expect(weekThursday).toBeVisible();
-    await expect(weekThursday.locator("button[data-testid^='agenda-entry-']")).toHaveCount(3);
-    for (const entry of entries) {
-      const card = weekThursday.getByTestId(`agenda-entry-${entry.id}`);
-      await expect(card).toBeVisible();
-      await expect(card.getByText("Raster Testkind", { exact: true })).toBeVisible();
-      const time = card.getByTestId(`agenda-entry-${entry.id}-day`);
-      await expect(time).toContainText(entry.startTime);
-      await expect(time).toContainText(entry.endTime);
-    }
-
-    await page.reload();
-    await expect(page.getByTestId("app-loading")).toBeHidden();
-    const persistedViews = page.getByRole("group", { name: "Kalenderansicht" });
-    await expect(persistedViews.getByRole("button", { name: "Monat", exact: true })).toHaveAttribute("aria-pressed", "false");
-    await expect(persistedViews.getByRole("button", { name: "Woche", exact: true })).toHaveAttribute("aria-pressed", "true");
-    const persistedWeekToolbar = page.getByTestId("week-toolbar");
-    await expect(persistedWeekToolbar).toHaveAttribute("data-start-date", "2026-08-31");
-    await expect(persistedWeekToolbar).toHaveAttribute("data-end-date", "2026-09-06");
-
-    await persistedWeekToolbar.getByRole("button", { name: "Nächste Woche" }).click();
-    await expect(persistedWeekToolbar).toHaveAttribute("data-start-date", "2026-09-07");
-    await expect(persistedWeekToolbar).toHaveAttribute("data-end-date", "2026-09-13");
-    await expect(page.locator(".agenda-day")).toHaveCount(0);
-    await expect(page.locator(".agenda-empty")).toBeVisible();
-
-    await persistedWeekToolbar.getByRole("button", { name: "Heute" }).click();
-    await expect(persistedWeekToolbar).toHaveAttribute("data-start-date", "2026-08-31");
-    await expect(persistedWeekToolbar).toHaveAttribute("data-end-date", "2026-09-06");
-    await expect(page.getByTestId("agenda-day-2026-09-03")).toBeVisible();
-    await expectNoDocumentHorizontalOverflow(page);
-
-    await persistedWeekToolbar.getByRole("button", { name: "Vorherige Woche" }).click();
-    await expect(persistedWeekToolbar).toHaveAttribute("data-start-date", "2026-08-24");
-    await monthView.click();
-    await expect(monthPicker).toHaveValue("2026-08");
-    await weekView.click();
-    await expect(persistedWeekToolbar).toHaveAttribute("data-start-date", "2026-08-24");
-
-    if (width === 320) {
-      await page.evaluate(() => window.localStorage.removeItem("betreuungskalender.dashboard.calendar-mode"));
-    }
   }
 });
 

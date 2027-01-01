@@ -46,7 +46,6 @@ const de = {
   analytics: { context: "Zeitraumauswertung", title: "Auswertung", csvPeriod: "CSV Zeitraum", creatingPdf: "PDF wird erstellt …", pdfReport: "PDF Bericht", emptyTitle: "Noch keine auswertbaren Einträge", emptyDescription: "Sobald Betreuungseinträge gespeichert sind, erscheinen hier Zeiten, Nächte, Fahrten und Kosten.", careDays: "Betreuungstage", careHours: "Betreuungsstunden", unresolvedCareHours: "Ungeklärte Überschneidung", overnights: "Übernachtungen", additionalCare: "Zusatzbetreuung", tripKm: "Fahrtkilometer", costs: "Kosten", byChild: "Auswertung je Kind und gemeinsam", byChildDescription: "Kosten und Fahrten gemeinsamer Einträge werden in den Kinderzeilen anteilig verteilt.", analysis: "Auswertung", days: "Tage", nights: "Nächte", weekends: "Wochenenden", weekdayNights: "Wochentagsnächte", additional: "Zusätzlich", holidayDays: "Ferientage", dayQuote: "Quote Tage", nightQuote: "Quote Nächte", kilometres: "Kilometer", travelCosts: "Fahrtkosten", combined: "Gemeinsam", plannedActual: "Soll-Ist und Zusatzbetreuung", plannedActualDescription: "Geplante Umgangstermine im Zeitraum", plannedDates: "Geplante Soll-Termine", pending: "Noch offen", completed: "Durchgeführt", cancelledDuty: "Dienstlich ausgefallen", cancelledOther: "Sonstig ausgefallen", externallyBlocked: "Extern verhindert", overlaps: "Überschneidungen", trips: "Fahrten", rate: "Kilometersatz: {rate} EUR/km", drivenKm: "Gefahrene Kilometer", calculatedTravelCost: "Rechnerische Fahrtkosten", reimbursements: "Dokumentierte Erstattungen", costsByCategory: "Kosten nach Kategorie", completedEntries: "Durchgeführte Betreuungseinträge", total: "Gesamt", holidayAllocation: "Ferienaufteilung", holidayDescription: "Ferienanteile werden aus Betreuungseinträgen innerhalb erfasster Ferienzeiträume berechnet.", fatherDays: "Beim Vater", motherDays: "Bei der Mutter", fatherQuote: "Vaterquote", dutyUnavailability: "Dienstliche Nichtverfügbarkeiten", neutralTitle: "Sachliche Auswertung", neutralDescription: "Quoten beziehen sich auf alle Kalendertage beziehungsweise Nächte des gewählten Zeitraums. Die Auswertung stellt keine rechtliche Bewertung dar." },
   agenda: {
     emptyTitle: "Noch keine Einträge in diesem Monat",
-    emptyWeek: "Keine Einträge in dieser Woche",
     emptyDescription: "Erfasse den ersten Betreuungseintrag direkt aus der Agenda.",
     addEntry: "Eintrag hinzufügen",
     documentationCount: "{count} Dokumentationen",
@@ -278,7 +277,6 @@ const de = {
     shortDuty: "Dienst",
     shortAway: "Abw.",
     shortExternal: "Extern",
-    weekView: "Woche",
     careItems: "Betreuung",
     holidayItems: "Ferien",
     unavailableItems: "Nichtverfügbarkeit",
@@ -296,11 +294,6 @@ const de = {
     previous: "Vorheriger Monat",
     choose: "Monat auswählen",
     next: "Nächster Monat"
-  },
-  weekToolbar: {
-    label: "Wochenauswahl",
-    previous: "Vorherige Woche",
-    next: "Nächste Woche"
   },
   periodSelector: {
     label: "Auswertungszeitraum",
@@ -821,7 +814,6 @@ const en = {
   },
   "agenda": {
     "emptyTitle": "No entries in this month yet",
-    "emptyWeek": "No entries this week",
     "emptyDescription": "Create the first care entry directly from the agenda.",
     "addEntry": "Add entry",
     "documentationCount": "{count} records",
@@ -1061,7 +1053,6 @@ const en = {
     "shortDuty": "Duty",
     "shortAway": "Away",
     "shortExternal": "Ext.",
-    "weekView": "Week",
     "careItems": "Care",
     "holidayItems": "Holidays",
     "unavailableItems": "Unavailability",
@@ -1079,11 +1070,6 @@ const en = {
     "previous": "Previous month",
     "choose": "Choose month",
     "next": "Next month"
-  },
-  "weekToolbar": {
-    "label": "Week selection",
-    "previous": "Previous week",
-    "next": "Next week"
   },
   "periodSelector": {
     "label": "Analysis period",

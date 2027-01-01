@@ -109,11 +109,6 @@ export function rangeForMonth(monthKey: string): { startDate: string; endDate: s
   };
 }
 
-export function rangeForWeek(dateKey: string): { startDate: string; endDate: string } {
-  const mondayOffset = (localDate(dateKey).getDay() + 6) % 7;
-  return { startDate: addDays(dateKey, -mondayOffset), endDate: addDays(dateKey, 6 - mondayOffset) };
-}
-
 export function rangeForQuarter(monthKey: string): { startDate: string; endDate: string } {
   const anchor = parseMonthKey(monthKey);
   const quarterStartMonth = Math.floor(anchor.getMonth() / 3) * 3;

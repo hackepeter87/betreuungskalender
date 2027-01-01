@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { agendaDateKeys, agendaDayPhase } from "../src/lib/agenda";
 import { calendarGridRange, filterCalendarOverlayEvents, isoWeekNumber } from "../src/lib/calendar";
-import { getCalendarDays, rangeForWeek } from "../src/lib/date";
+import { getCalendarDays } from "../src/lib/date";
 import type { ExternalCalendarEvent, ExternalCalendarSource } from "../src/types";
 
 test("calendar grid range covers all six visible weeks", () => {
@@ -30,13 +30,6 @@ test("ISO calendar weeks use Monday-based week years", () => {
   assert.equal(isoWeekNumber("2026-01-01"), 1);
   assert.equal(isoWeekNumber("2027-01-01"), 53);
   assert.equal(isoWeekNumber("2027-01-04"), 1);
-});
-
-test("week ranges include Monday and Sunday across calendar boundaries", () => {
-  assert.deepEqual(rangeForWeek("2026-09-02"), { startDate: "2026-08-31", endDate: "2026-09-06" });
-  assert.deepEqual(rangeForWeek("2026-09-06"), { startDate: "2026-08-31", endDate: "2026-09-06" });
-  assert.deepEqual(rangeForWeek("2027-01-01"), { startDate: "2026-12-28", endDate: "2027-01-03" });
-  assert.deepEqual(rangeForWeek("2027-01-04"), { startDate: "2027-01-04", endDate: "2027-01-10" });
 });
 
 test("holiday sources are not rendered as duplicate calendar overlays", () => {

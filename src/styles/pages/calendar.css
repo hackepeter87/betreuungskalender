@@ -12,20 +12,18 @@
 }
 
 .month-toolbar__picker {
+  position: relative;
   display: flex;
   min-width: 178px;
   height: 44px;
   align-items: center;
   justify-content: center;
-  font-size: 0.83rem;
-  font-weight: 700;
-}
-
-label.month-toolbar__picker {
-  position: relative;
   border: 1px solid var(--color-border-strong);
   border-radius: 7px;
   background: var(--color-surface-panel);
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .month-toolbar__picker input {
@@ -412,21 +410,9 @@ button.calendar-day-popover__item:hover {
   font-weight: 750;
 }
 
-.calendar-view-toggle button:is(.is-active, [aria-pressed="true"]) {
+.calendar-view-toggle button.is-active {
   background: var(--color-status-success-surface);
   color: var(--color-status-success-text);
-}
-
-.calendar-view-toggle button:focus-visible {
-  outline-offset: -3px;
-}
-
-.calendar-panel .calendar-view-toggle {
-  margin: 8px 12px;
-}
-
-.agenda-empty strong + .button {
-  margin-top: 12px;
 }
 
 .agenda-list {

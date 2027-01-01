@@ -31,8 +31,9 @@
     display: flex;
   }
 
+  .calendar-event__label,
   .calendar-event__label[data-short-label]::after,
-  .calendar-day__preview {
+  .calendar-wrap--compact .calendar-event {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -43,6 +44,10 @@
   .calendar-event__label[data-short-label]::after {
     font-size: 0.56rem;
     line-height: 1.15;
+  }
+
+  .calendar-event__label {
+    min-width: 0;
   }
 
   .calendar-event__label[data-short-label] {
@@ -74,7 +79,9 @@
   }
 
   .calendar-wrap {
+    max-width: 100%;
     min-width: 0;
+    width: 100%;
   }
 
   .calendar-wrap--compact .calendar-day {
@@ -92,9 +99,10 @@
 
   .calendar-wrap--compact .calendar-day__number {
     display: grid;
-    grid-template: 16px 18px / minmax(0, 1fr);
+    grid-template: 16px repeat(2, 15px) / minmax(0, 1fr);
     width: 100%;
-    height: 44px;
+    height: 52px;
+    gap: 1px;
     padding: 2px 1px;
     border-radius: 4px;
   }
@@ -105,9 +113,13 @@
     padding-inline: 3px;
   }
 
-  .calendar-day__preview {
-    color: var(--color-status-success-text);
-    font-size: 0.6875rem;
+  .calendar-wrap--compact .calendar-event {
+    min-height: 0;
+    padding: 0;
+    font-size: 0.65rem;
+    line-height: 13px;
+    text-align: center;
+    text-decoration: none;
   }
 
   .calendar-wrap--compact .calendar-day--today::after {
@@ -213,6 +225,11 @@
   .calendar-day__more {
     font-size: 0.54rem;
     line-height: 1.1;
+  }
+
+  .agenda-day {
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .agenda-day__header {
