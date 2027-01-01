@@ -39,7 +39,7 @@ export function DashboardPage({
   onOpenEntries: () => void;
   onOpenBackup: () => void;
 }) {
-  const { locale, intlLocale } = useI18n();
+  const { locale, intlLocale, t } = useI18n();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const {
     data,
@@ -149,7 +149,7 @@ export function DashboardPage({
       <div className="page-header">
         <div>
           <div className="action-with-help">
-            <h1>{copy(locale, "dashboard", "context")}</h1>
+            <h1>{t("nav.dashboard")}</h1>
             <FieldHelpButton fieldId="analytics.month" showRequirement={false} />
           </div>
         </div>

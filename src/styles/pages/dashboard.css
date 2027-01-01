@@ -132,6 +132,10 @@ button.metric-card {
   gap: 18px;
 }
 
+.dashboard-planning .calendar-wrap {
+  min-width: 0;
+}
+
 .dashboard-sidebar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

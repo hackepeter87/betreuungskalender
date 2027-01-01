@@ -97,11 +97,6 @@
     min-height: 72px;
   }
 
-  .calendar-wrap--compact {
-    width: calc(100% + (var(--page-gutter) * 2));
-    margin-left: calc(var(--page-gutter) * -1);
-  }
-
   .calendar-wrap--compact .calendar-weekdays,
   .calendar-wrap--compact .calendar-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));

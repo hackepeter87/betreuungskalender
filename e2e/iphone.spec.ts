@@ -30,6 +30,14 @@ test("shows a compact tappable month grid on the dashboard at phone widths", asy
     await expect(upcoming).toBeVisible();
     await expect(grid).toBeVisible();
     await expect(grid.locator(".calendar-weekdays > div:visible")).toHaveCount(7);
+    const clippedDays = await calendar.evaluate((panel) => {
+      const bounds = panel.getBoundingClientRect();
+      return [...panel.querySelectorAll(".calendar-day__number")].filter((button) => {
+        const { left, right } = button.getBoundingClientRect();
+        return left < bounds.left || right > bounds.right;
+      }).length;
+    });
+    expect(clippedDays).toBe(0);
 
     const day = grid.getByTestId(`calendar-day-${dateInCurrentMonth(8)}`);
     const dayBox = await day.boundingBox();
@@ -40,6 +48,7 @@ test("shows a compact tappable month grid on the dashboard at phone widths", asy
     await expect(page.locator(".calendar-day-popover")).toHaveAttribute("role", "dialog");
     await page.locator(".calendar-day-popover .calendar-day-popover__header .icon-button").click();
     await expect(page.locator(".calendar-day-popover")).toHaveCount(0);
+    await expect(day).toBeFocused();
     await expectNoDocumentHorizontalOverflow(page);
   }
 });
