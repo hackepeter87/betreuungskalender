@@ -3,22 +3,35 @@ import {
   calculateDataQuality,
   calculateMonthlyStats,
   entriesForMonth,
+  entriesForRange,
   unavailablePeriodsForRange
 } from "../lib/analytics";
-import { formatDate, formatDateTime, formatMonth, rangeForMonth } from "../lib/date";
+import { formatDate, formatDateTime, formatMonth, rangeForMonth, rangeForWeek, toDateKey } from "../lib/date";
+import { filterCalendarOverlayEvents } from "../lib/calendar";
 import { buildMonthlyClosureSummary } from "../lib/monthClosure";
 import type { CareEntry, ExternalCalendarEvent } from "../types";
 import { useAppStore } from "../store/AppStore";
 import { CalendarGrid } from "../components/CalendarGrid";
+import { CalendarAgenda } from "../components/CalendarAgenda";
 import { CareConfirmationCenter } from "../components/CareConfirmationCenter";
 import { FieldHelpButton, FieldHelpLabel } from "../components/FieldHelp";
 import { Icon, type IconName } from "../components/Icon";
 import { Modal } from "../components/Modal";
-import { MonthToolbar } from "../components/MonthToolbar";
+import { MonthToolbar, WeekToolbar } from "../components/MonthToolbar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useI18n } from "../i18n/I18nProvider";
 import { copy } from "../i18n/catalog";
 import { api } from "../lib/api";
+
+const calendarModeKey = "betreuungskalender.dashboard.calendar-mode";
+
+function readCalendarMode() {
+  try {
+    return window.localStorage.getItem(calendarModeKey) === "week" ? "week" : "month";
+  } catch {
+    return "month";
+  }
+}
 
 export function DashboardPage({
   monthKey,
@@ -41,6 +54,12 @@ export function DashboardPage({
 }) {
   const { locale, intlLocale, t } = useI18n();
   const isMobile = useMediaQuery("(max-width: 767px)");
+  const [calendarMode, setCalendarMode] = useState<"month" | "week">(readCalendarMode);
+  const [weekSelection, setWeekSelection] = useState<{ month: string; date: string }>();
+  const showWeek = isMobile && calendarMode === "week";
+  const today = toDateKey(new Date());
+  const weekAnchor = weekSelection?.month === monthKey ? weekSelection.date
+    : today.startsWith(monthKey) ? today : `${monthKey}-01`;
   const {
     data,
     closeMonth,
@@ -72,14 +91,23 @@ export function DashboardPage({
     [data.entries]
   );
   const range = useMemo(() => rangeForMonth(monthKey), [monthKey]);
+  const calendarRange = useMemo(() => showWeek ? rangeForWeek(weekAnchor) : range, [range, showWeek, weekAnchor]);
+  const calendarEntries = useMemo(() => showWeek
+    ? entriesForRange(data.entries, calendarRange.startDate, calendarRange.endDate)
+    : monthEntries, [calendarRange, data.entries, monthEntries, showWeek]);
+  const holidayPeriods = useMemo(() => isMobile ? data.holidayPeriods.filter((period) =>
+    !period.deletedAt && period.startDate <= calendarRange.endDate && period.endDate >= calendarRange.startDate
+  ) : undefined, [calendarRange, data.holidayPeriods, isMobile]);
+  const calendarEvents = useMemo(() => isMobile ? filterCalendarOverlayEvents(externalEvents, data.externalCalendarSources)
+    : externalEvents, [data.externalCalendarSources, externalEvents, isMobile]);
   const unavailablePeriods = useMemo(
     () =>
       unavailablePeriodsForRange(
         data.unavailablePeriods,
-        range.startDate,
-        range.endDate
+        calendarRange.startDate,
+        calendarRange.endDate
       ),
-    [data.unavailablePeriods, range.endDate, range.startDate]
+    [data.unavailablePeriods, calendarRange]
   );
   const dataQuality = useMemo(
     () => calculateDataQuality(data.entries, range.startDate, range.endDate),
@@ -111,8 +139,8 @@ export function DashboardPage({
     let ignore = false;
     void api
       .listExternalCalendarEvents(
-        `${range.startDate}T00:00:00.000Z`,
-        `${range.endDate}T23:59:59.999Z`
+        `${calendarRange.startDate}T00:00:00.000Z`,
+        `${calendarRange.endDate}T23:59:59.999Z`
       )
       .then((events) => {
         if (!ignore) setExternalEvents(events);
@@ -123,7 +151,18 @@ export function DashboardPage({
     return () => {
       ignore = true;
     };
-  }, [canViewPlanning, range.endDate, range.startDate]);
+  }, [canViewPlanning, calendarRange.endDate, calendarRange.startDate]);
+
+  function changeCalendarMode(mode: "month" | "week") {
+    setCalendarMode(mode);
+    try { window.localStorage.setItem(calendarModeKey, mode); } catch { /* The toggle still works for this visit. */ }
+  }
+
+  function moveWeek(date: string) {
+    const month = date.slice(0, 7);
+    setWeekSelection({ month, date });
+    if (month !== monthKey) onMonthChange(month);
+  }
 
   const metrics: Array<{ label: string; value: string; detail: string; icon: IconName; tone: string }> = [
     { label: copy(locale, "dashboard", "careDays"), value: String(stats.careDays), detail: copy(locale, "dashboard", "actualDays"), icon: "calendar", tone: "teal" },
@@ -154,7 +193,7 @@ export function DashboardPage({
           </div>
         </div>
         <div className="page-header__actions dashboard-page-header__actions">
-          <MonthToolbar monthKey={monthKey} onChange={onMonthChange} />
+          {showWeek ? <WeekToolbar date={weekAnchor} onChange={moveWeek} /> : <MonthToolbar monthKey={monthKey} onChange={onMonthChange} />}
           <div className="form-actions__right">
             {canCloseMonth ? <span className="action-with-help action-with-help--header">
               <button
@@ -204,7 +243,7 @@ export function DashboardPage({
       ) : null}
 
       <div className="dashboard-planning" data-testid="dashboard-planning">
-        <section className="panel calendar-panel">
+        <section className={showWeek ? "calendar-panel" : "panel calendar-panel"}>
           <div className="panel__header">
             <div>
               <h2>{copy(locale, "dashboard", "calendar")}</h2>
@@ -214,18 +253,43 @@ export function DashboardPage({
               <Icon name="chevronRight" size={16} />
             </button>
           </div>
-          <CalendarGrid
+          {isMobile && <div className="calendar-view-toggle" role="group" aria-label={copy(locale, "calendarPage", "viewLabel")}>
+            <button type="button" aria-pressed={!showWeek} onClick={() => changeCalendarMode("month")}>
+              <Icon name="calendar" size={17} />{copy(locale, "calendarPage", "month")}
+            </button>
+            <button type="button" aria-pressed={showWeek} onClick={() => changeCalendarMode("week")}>
+              <Icon name="list" size={17} />{copy(locale, "calendar", "weekView")}
+            </button>
+          </div>}
+          {showWeek ? <CalendarAgenda
+            entries={calendarEntries}
+            unavailablePeriods={unavailablePeriods}
+            externalEvents={calendarEvents}
+            holidayPeriods={holidayPeriods ?? []}
+            visibleStartDate={calendarRange.startDate}
+            visibleEndDate={calendarRange.endDate}
+            children={data.children}
+            conflicts={data.careConflicts}
+            canWrite={canWrite}
+            onSelectDate={onNewEntry}
+            onSelectEntry={onEditEntry}
+            onSelectUnavailable={onOpenCalendar}
+            allowCreate={canCreateAppointments && canWrite}
+            weekAnchor={weekAnchor}
+          /> : <CalendarGrid
             monthKey={monthKey}
             entries={monthEntries}
             unavailablePeriods={unavailablePeriods}
-            externalEvents={externalEvents}
+            externalEvents={calendarEvents}
+            {...(holidayPeriods ? { holidayPeriods } : {})}
             children={data.children}
             onSelectDate={onNewEntry}
+            onOpenDay={(date) => setWeekSelection({ month: monthKey, date })}
             onSelectEntry={onEditEntry}
             onSelectUnavailable={() => onOpenCalendar()}
             allowCreate={canCreateAppointments && canWrite}
             compact={isMobile}
-          />
+          />}
           {!isMobile ? <div className="calendar-legend">
             {data.children.map((child) => (
               <span key={child.id}><span className="child-dot" style={{ backgroundColor: child.color }} />{child.name}</span>

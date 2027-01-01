@@ -99,6 +99,7 @@ export function CalendarAgenda({
   children,
   conflicts = [],
   canWrite = true,
+  weekAnchor,
   onSelectDate,
   onSelectEntry,
   onSelectUnavailable,
@@ -113,6 +114,7 @@ export function CalendarAgenda({
   children: Child[];
   conflicts?: CareConflict[];
   canWrite?: boolean;
+  weekAnchor?: string;
   onSelectDate: (date: string) => void;
   onSelectEntry: (entry: CareEntry) => void;
   onSelectUnavailable?: (period: UnavailablePeriod) => void;
@@ -169,9 +171,9 @@ export function CalendarAgenda({
     return (
       <div className="agenda-empty">
         <Icon name="calendar" size={24} />
-        <strong>{copy(locale, "agenda", "emptyTitle")}</strong>
-        <p>{copy(locale, "agenda", "emptyDescription")}</p>
-        <button className="button button--primary" type="button" onClick={() => onSelectDate("")} disabled={!allowCreate}>
+        <strong>{weekAnchor ? copy(locale, "agenda", "emptyWeek") : copy(locale, "agenda", "emptyTitle")}</strong>
+        {!weekAnchor && <p>{copy(locale, "agenda", "emptyDescription")}</p>}
+        <button className="button button--primary" type="button" onClick={() => onSelectDate(weekAnchor ?? "")} disabled={!allowCreate}>
           <Icon name="plus" size={18} />
           {copy(locale, "agenda", "addEntry")}
         </button>

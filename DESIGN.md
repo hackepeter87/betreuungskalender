@@ -10,7 +10,7 @@
 
 - Page headers keep context, title, period controls, contextual help, and primary actions aligned.
 - The dashboard presents the selected month, calendar, and upcoming entries before secondary metrics. Wide screens place calendar and upcoming content side by side; narrow screens keep one reading order.
-- The dedicated CalendarPage keeps its agenda view. On phones, the dashboard shows only weeks intersecting the month. Each day shows a date, up to two short text previews, and a count for any remaining items. Tap anywhere in the day for the complete list with times, names and statuses.
+- The dedicated CalendarPage keeps its agenda view. On phones, the dashboard offers Month and Week and remembers the selection on the device. Month shows only weeks intersecting the month, with one short text preview per day. Week uses the existing agenda rows to show names, times and statuses for the selected Monday–Sunday range. The period toolbar follows the active view.
 - Confirmations and month-closure state stay visible and reachable near the calendar workflow.
 
 ## Forms
